@@ -61,6 +61,8 @@ main{max-width:980px;margin:0 auto;padding:22px max(4vw,14px) 60px;display:grid;
       <li>Tudo antes da primeira sessão (planejamento) e a lista "CATEGORIAS" no fim são ignorados.</li>
       <li>Linha curta com link (ex.: "ACESSE A ATA AQUI") vira <b>botão</b>. Link do YouTube vira <b>vídeo</b>.</li>
       <li>Linha que começa com ⭐ ou 📅 vira <b>caixa de destaque</b>. Linhas com ✅ viram lista.</li>
+      <li>Se o texto fala de um evento com data futura (ex.: "dia 18/12, às 19h, no Auditório"), a <b>agenda</b> é preenchida sozinha: dia, mês, horário, local e formato.</li>
+      <li>A sessão sai sempre em MAIÚSCULAS.</li>
       <li>Fotos não vão pelo CSV: envie no CMS depois de importar.</li>
     </ul>
   </details>
@@ -198,7 +200,7 @@ function parse(html) {
     const tag = el.tagName;
     if (tag === "P" && isSessao(texto)) {
       if (/^CATEGORIAS?$/i.test(texto)) break;
-      atual = { sessao: titleCase(texto), titulo: "", blocos: [] };
+      atual = { sessao: texto.replace(/\s+/g, " ").replace(/[.:;]+$/, "").trim().toUpperCase(), titulo: "", blocos: [] };
       lista.push(atual);
       esperandoTitulo = true;
       continue;
@@ -231,6 +233,44 @@ function limparHtml(el) {
     return `<${t.toLowerCase()}>${inner}</${t.toLowerCase()}>`;
   };
   return walk(el).replace(/<strong>\s*<\/strong>/g, "").replace(/<\/strong>(\s*)<strong>/g, "$1");
+}
+
+// ---------- agenda: data, horário, local e formato ----------
+const MES_N = { jan: 1, janeiro: 1, fev: 2, fevereiro: 2, mar: 3, "março": 3, marco: 3, abr: 4, abril: 4, mai: 5, maio: 5, jun: 6, junho: 6, jul: 7, julho: 7, ago: 8, agosto: 8, set: 9, setembro: 9, out: 10, outubro: 10, nov: 11, novembro: 11, dez: 12, dezembro: 12 };
+const EVENTO = /(acontece|acontecer[áa]|ser[áa] realizad|realiza[çc][ãa]o|participe|inscri|evento|encontro|palestra|webinar|live|workshop|curso|treinamento|reuni[ãa]o|assembleia|convoca|programe-se|agende|save the date|reserve|data:|quando:|hor[áa]rio:|local:|onde:)/i;
+function detectarAgenda(texto, titulo, edIso) {
+  const t = texto.replace(/\u00a0/g, " ");
+  if (!EVENTO.test(t + " " + titulo)) return null;
+  let dia, mes, ano;
+  let m = t.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/);
+  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) { dia = +m[1]; mes = +m[2]; ano = m[3] ? +(m[3].length === 2 ? "20" + m[3] : m[3]) : null; }
+  if (!dia) {
+    m = t.match(/\b(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
+    if (m) { dia = +m[1]; mes = MES_N[m[2].toLowerCase()]; ano = m[3] ? +m[3] : null; }
+  }
+  if (!dia || !mes) return null;
+  // só vira agenda se a data ainda vai acontecer (a partir do dia da edição)
+  if (edIso) {
+    const [ea, em, ed] = edIso.split("-").map(Number);
+    const a = ano || (mes < em - 6 ? ea + 1 : ea);
+    const evIso = `${a}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+    if (evIso < edIso) return null;
+  }
+  let horario = "";
+  const h = t.match(/(?:\b[àa]s?\s+|hor[áa]rio:?\s*|\b)(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*(?:min)?\b(?:\s*(?:às|as|a|-|–)\s*(\d{1,2})\s*(?:h|:)\s*(\d{2})?)?/i);
+  if (h && +h[1] <= 23) {
+    const f = (hh, mm) => `${+hh}h${mm && mm !== "00" ? mm : ""}`;
+    horario = f(h[1], h[2]) + (h[3] ? ` às ${f(h[3], h[4])}` : "");
+  }
+  let local = "";
+  const l = t.match(/(?:local|onde|endere[çc]o)\s*:\s*([^\n.;]{3,90})/i) || t.match(/\b(?:no|na|em)\s+((?:audit[óo]rio|sal[ãa]o|sede|espa[çc]o|centro|teatro|hotel|gaudium|unidade|sala)[^\n.;,]{0,70})/i);
+  if (l) local = l[1].trim().replace(/\s+/g, " ");
+  let formato = "";
+  if (/h[íi]brid/i.test(t)) formato = "Híbrido";
+  else if (/\b(online|on-line|virtual|teams|zoom|youtube|transmiss[ãa]o|ao vivo)\b/i.test(t)) formato = "Online";
+  else if (local || /presencial/i.test(t)) formato = "Presencial";
+  if (!local && formato === "Online") { const p = t.match(/\b(Microsoft Teams|Teams|Zoom|YouTube|Google Meet)\b/i); if (p) local = p[1]; }
+  return { dia: String(dia).padStart(2, "0"), mes: MES3[mes - 1], titulo: titulo.replace(/\s+/g, " ").trim(), local, horario, formato };
 }
 
 function montarPauta(bruta, i) {
@@ -300,6 +340,10 @@ function montarPauta(bruta, i) {
   if (destaques[0]) { p.dq1 = destaques[0].t; p.cor1 = destaques[0].c; }
   if (destaques[1]) { p.dq2 = destaques[1].t; p.cor2 = destaques[1].c; }
   if (!p.titulo) p.avisos.push("Não achei o título: preencha abaixo.");
+  const edIso = ($("#data") && $("#data").value) || "";
+  const textoTodo = bruta.blocos.map((el) => el.textContent).join("\n");
+  const ag = detectarAgenda(textoTodo, p.titulo, edIso);
+  if (ag) { p.ag = ag; p.avisos.push("Agenda preenchida automaticamente a partir do texto: confira data, horário e local."); }
   p.avisos = [...new Set(p.avisos)];
   return p;
 }
@@ -391,9 +435,6 @@ async function lerArquivo(file) {
   try {
     const buf = await file.arrayBuffer();
     const r = await mammoth.convertToHtml({ arrayBuffer: buf });
-    pautas = parse(r.value);
-    if (!pautas.length) { st.textContent = "Não encontrei pautas. Cada pauta precisa começar com a sessão em MAIÚSCULAS (ex.: GOVERNANÇA) e o título na linha de baixo."; st.className = "st err"; render(); return; }
-    st.textContent = `Pronto: ${pautas.length} pautas encontradas em "${file.name}". Confira abaixo.`; st.className = "st ok";
     const m = file.name.match(/(\d{1,2})[-_. ](\d{1,2})/);
     if (m && !$("#data").value) {
       const hoje = new Date();
@@ -403,12 +444,15 @@ async function lerArquivo(file) {
       const iso = `${ano}-${String(mes).padStart(2, "0")}-${String(Number(m[1])).padStart(2, "0")}`;
       if (!isNaN(new Date(iso))) $("#data").value = iso;
     }
-    const pl = r.value;
-    const ed = pl.match(/Edi[çc][ãa]o\s*(\d{1,2})\s*[-/]\s*(\d{1,2})/i);
+    const ed = r.value.match(/Edi[çc][ãa]o\s*(\d{1,2})\s*[-/]\s*(\d{1,2})/i);
     if (ed && !$("#data").value) {
       const hoje = new Date();
       $("#data").value = `${hoje.getFullYear()}-${String(ed[2]).padStart(2, "0")}-${String(ed[1]).padStart(2, "0")}`;
     }
+    pautas = parse(r.value);
+    if (!pautas.length) { st.textContent = "Não encontrei pautas. Cada pauta precisa começar com a sessão em MAIÚSCULAS (ex.: GOVERNANÇA) e o título na linha de baixo."; st.className = "st err"; render(); return; }
+    const nAg = pautas.filter((p) => p.ag.dia).length;
+    st.textContent = `Pronto: ${pautas.length} pautas encontradas em "${file.name}"${nAg ? `, ${nAg} com agenda reconhecida` : ""}. Confira abaixo.`; st.className = "st ok";
     render();
     $("#passo2").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
