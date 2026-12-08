@@ -63,7 +63,8 @@ main{max-width:980px;margin:0 auto;padding:22px max(4vw,14px) 60px;display:grid;
       <li>A linha de baixo é o <b>título</b>. O resto, até a próxima sessão, é o texto.</li>
       <li>Tudo antes da primeira sessão (planejamento) e a lista "CATEGORIAS" no fim são ignorados.</li>
       <li>Linha curta com link (ex.: "ACESSE A ATA AQUI") vira <b>botão</b>. Link do YouTube vira <b>vídeo</b>.</li>
-      <li>Linha que começa com ⭐ ou 📅 vira <b>caixa de destaque</b>. Linhas com ✅ viram lista.</li>
+      <li>Linha que começa com ⭐ ou 📅 vira <b>caixa de destaque</b>, no mesmo lugar em que está no Word. Linhas com ✅ viram lista.</li>
+      <li>Cada pauta vira uma pilha de <b>blocos</b> (texto, destaque, botões, fotos, vídeo, agenda) que dá para reordenar e repetir.</li>
       <li>Se o texto fala de um evento com data futura (ex.: "dia 18/12, às 19h, no Auditório"), a <b>agenda</b> é preenchida sozinha: dia, mês, horário, local e formato.</li>
       <li>A sessão sai sempre em MAIÚSCULAS.</li>
       <li>Fotos não vão pelo CSV: envie no CMS depois de importar.</li>
@@ -140,6 +141,21 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .pv-a>div:last-child{display:flex;flex-direction:column;gap:1px;font-size:12px}
 .pv-a small{color:#5f7a2a;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
 .pv-a b{color:#004E4C}.pv-a em{font-style:normal;color:#00995D;font-weight:700;font-size:10.5px;text-transform:uppercase}
+.f textarea{min-height:64px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#0f1b17);color:var(--ink);font:16px/1.45 inherit;resize:vertical;width:100%}
+.bks{display:grid;gap:10px}
+.bk{border:1px solid var(--line);border-radius:10px;background:light-dark(#fbfcfb,#111d19)}
+.bk-h{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.bk-h b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--g)}
+.bk-ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--soft);color:var(--g);font-size:13px}
+.bk-a{margin-left:auto;display:flex;gap:4px}
+.ic.sm{width:34px;height:34px;font-size:14px}
+.bk-b{padding:10px;display:grid;gap:8px}
+.bk-destaque{border-left:4px solid #00995D}.bk-botoes{border-left:4px solid #B1D34B}.bk-agenda{border-left:4px solid #9FBE3A}.bk-fotos,.bk-video{border-left:4px solid #2F7D9A}
+.dica{margin:0;font-size:13px;color:var(--mut)}
+.addb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;border:2px dashed light-dark(#cfe2d7,#2f5546);border-radius:10px}
+.addb span{font-size:13px;color:var(--mut);margin-right:2px}
+.addb button{min-height:36px;padding:0 12px;border-radius:100px;border:1px solid var(--g);background:light-dark(#fff,#0f1b17);color:var(--g);font-weight:700;font-size:13px;cursor:pointer}
+.addb button:hover{background:var(--soft)}
 .add{width:100%;margin-top:12px;min-height:52px;border:2px dashed light-dark(#a9cdb9,#2f5546);border-radius:12px;background:transparent;color:var(--g);font-weight:700;font-size:15px;cursor:pointer}
 .add:hover{background:var(--soft)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:12px;background:#004E4C;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:9;font-size:14px;max-width:calc(100% - 24px)}
@@ -344,88 +360,104 @@ function detectarAgenda(texto, titulo, edIso) {
 }
 
 function montarPauta(bruta, i) {
-  const p = {
-    incluir: true, sessao: bruta.sessao, titulo: bruta.titulo.replace(/\s+/g, " ").trim(),
-    corpo: "", dq1: "", cor1: "Verde", dq2: "", cor2: "Lima",
-    b1t: "", b1l: "", b2t: "", b2l: "", v1: "", v2: "", img1: "", img2: "", img3: "", img4: "", aberta: false,
-    ag: { dia: "", mes: "", titulo: "", local: "", horario: "", formato: "" },
-    avisos: [],
-  };
-  const partes = [];
+  const p = { incluir: true, aberta: false, sessao: bruta.sessao, titulo: bruta.titulo.replace(/\s+/g, " ").trim(), blocos: [], avisos: [] };
+  const B = p.blocos;
+  const ultimo = () => B[B.length - 1];
+  const addTexto = (html) => { if (!html) return; const u = ultimo(); if (u && u.t === "texto") u.h += html; else B.push({ t: "texto", h: html }); };
   let checks = [];
-  const fecharChecks = () => { if (checks.length) { partes.push("<ul>" + checks.map((c) => `<li>${c}</li>`).join("") + "</ul>"); checks = []; } };
-  const botoes = [], videos = [], destaques = [];
+  const fecharChecks = () => { if (checks.length) { addTexto("<ul>" + checks.map((c) => `<li>${c}</li>`).join("") + "</ul>"); checks = []; } };
+  let qtBotoes = 0, fotoAvisada = false;
 
   for (const el of bruta.blocos) {
     const texto = el.textContent.replace(/ /g, " ").trim();
-    if (el.querySelector("img")) p.avisos.push("Tem uma imagem colada no Word: envie a foto no campo Image 1 do CMS.");
-    if (/\.(png|jpe?g|gif|webp)\b/i.test(texto) && texto.length < 80) { p.avisos.push(`Imagem citada no Word ("${texto}"): envie a foto no CMS.`); continue; }
-
-    // links: YouTube → vídeo; link curto → botão
+    if (el.querySelector("img") || (/\.(png|jpe?g|gif|webp)\b/i.test(texto) && texto.length < 80)) {
+      fecharChecks();
+      p.avisos.push(el.querySelector("img") ? "Tem uma imagem colada no Word: envie a foto no campo Image 1 do CMS." : `Imagem citada no Word ("${texto}"): envie a foto no CMS (Image 1–4).`);
+      if (!fotoAvisada) { B.push({ t: "fotos", u: ["", "", "", ""] }); fotoAvisada = true; }
+      if (el.querySelector("img") || texto.length < 80) continue;
+    }
     const ancoras = [...el.querySelectorAll("a[href]")];
     const urlsSoltas = el.tagName === "P" ? (texto.match(URL_RE) || []) : [];
     const todosLinks = [...ancoras.map((a) => ({ t: a.textContent.trim(), l: a.getAttribute("href") })), ...urlsSoltas.map((u) => ({ t: "", l: u }))];
     const yt = todosLinks.filter((x) => ytId(x.l));
-    if (yt.length && texto.replace(URL_RE, "").trim().length < 60) { yt.forEach((x) => videos.push(x.l)); continue; }
+    if (yt.length && texto.replace(URL_RE, "").trim().length < 60) {
+      fecharChecks();
+      const u = ultimo();
+      if (u && u.t === "video" && u.u.filter(Boolean).length < 2) yt.forEach((x) => { const k = u.u.indexOf(""); if (k >= 0) u.u[k] = x.l; });
+      else B.push({ t: "video", u: [yt[0].l, yt[1] ? yt[1].l : ""] });
+      continue;
+    }
     if (el.tagName === "P" && todosLinks.length) {
       const semUrl = texto.replace(URL_RE, "").replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, "").trim();
       if (semUrl.length <= 70 && (BTN_WORDS.test(semUrl) || semUrl === semUrl.toUpperCase())) {
+        fecharChecks();
         const l = todosLinks[0].l;
         let t = (todosLinks[0].t && !/^https?:/.test(todosLinks[0].t) ? todosLinks[0].t : semUrl) || "Saiba mais";
         t = t.replace(/[!:.\s]+$/, "");
         if (t === t.toUpperCase()) t = t.charAt(0) + t.slice(1).toLowerCase();
         t = t.replace(/\s+aqui$/i, "");
-        botoes.push({ t, l });
+        const u = ultimo();
+        if (u && u.t === "botoes" && !u.b[1][0]) u.b[1] = [t, l];
+        else B.push({ t: "botoes", b: [[t, l], ["", ""]] });
+        qtBotoes++;
         if (/sharepoint\.com/i.test(l)) p.avisos.push("Um botão aponta para o SharePoint: quem não é da Unimed não consegue abrir.");
         continue;
       }
     }
-
-    // destaque por emoji no começo
-    const ini = [...texto][0] || "";
     const corDq = Object.keys(DQ_EMOJI).find((e) => texto.startsWith(e));
-    if (el.tagName === "P" && corDq && texto.length <= 220 && destaques.length < 2) { fecharChecks(); destaques.push({ t: texto, c: DQ_EMOJI[corDq] }); continue; }
-
-    // linhas com ✅ / • viram lista
+    if (el.tagName === "P" && corDq && texto.length <= 220) { fecharChecks(); B.push({ t: "destaque", x: texto, c: DQ_EMOJI[corDq] }); continue; }
     if (el.tagName === "P" && /^(✅|✔|☑|•|-|–)\s*/.test(texto)) { checks.push(esc(texto.replace(/^(✅|✔|☑|•|-|–)\s*/, ""))); continue; }
-    // linha "1. xxx" vira lista numerada
     if (el.tagName === "P" && /^\d+[.)]\s+/.test(texto)) {
       fecharChecks();
       const item = limparHtml(el).replace(/^<p>/, "").replace(/<\/p>$/, "").replace(/^\s*\d+[.)]\s+/, "");
-      const ult = partes[partes.length - 1];
-      if (ult && ult.startsWith("<ol>")) partes[partes.length - 1] = ult.replace(/<\/ol>$/, `<li>${item}</li></ol>`);
-      else partes.push(`<ol><li>${item}</li></ol>`);
+      const u = ultimo();
+      if (u && u.t === "texto" && u.h.endsWith("</ol>")) u.h = u.h.replace(/<\/ol>$/, `<li>${item}</li></ol>`);
+      else addTexto(`<ol><li>${item}</li></ol>`);
       continue;
     }
     fecharChecks();
-    partes.push(limparHtml(el));
+    addTexto(limparHtml(el));
   }
   fecharChecks();
-  p.corpo = partes.join("");
-  if (botoes[0]) { p.b1t = botoes[0].t; p.b1l = botoes[0].l; }
-  if (botoes[1]) { p.b2t = botoes[1].t; p.b2l = botoes[1].l; }
-  if (botoes.length > 2) p.avisos.push(`O Word tem ${botoes.length} links de botão; só cabem 2. Confira.`);
-  if (videos[0]) p.v1 = videos[0];
-  if (videos[1]) p.v2 = videos[1];
-  if (destaques[0]) { p.dq1 = destaques[0].t; p.cor1 = destaques[0].c; }
-  if (destaques[1]) { p.dq2 = destaques[1].t; p.cor2 = destaques[1].c; }
   if (!p.titulo) p.avisos.push("Não achei o título: preencha abaixo.");
   const edIso = ($("#data") && $("#data").value) || "";
   const textoTodo = bruta.blocos.map((el) => el.textContent).join("\n");
   const ag = detectarAgenda(textoTodo, p.titulo, edIso);
-  if (ag) { p.ag = ag; p.avisos.push("Agenda preenchida automaticamente a partir do texto: confira data, horário e local."); }
+  if (ag) { B.push({ t: "agenda", ...ag }); p.avisos.push("Agenda preenchida automaticamente a partir do texto: confira data, horário e local."); }
+  if (!B.length) B.push({ t: "texto", h: "" });
   p.avisos = [...new Set(p.avisos)];
   return p;
 }
 
 // ---------- montador ----------
-const SESSOES = ["GOVERNANÇA", "RELACIONAMENTO COM O COOPERADO", "SAÚDE E BEM-ESTAR", "EVENTOS", "TECNOLOGIA", "INSTITUTO UNIMED UBERLÂNDIA", "POPVITA", "COMUNICADOS"];
 const COR_HEX = { Verde: ["#EEF6F0", "#00995D", "#00573A"], Lima: ["#F3F8E1", "#9FBE3A", "#3E5410"], Laranja: ["#FFF3E7", "#F47920", "#8A3D05"], Azul: ["#EAF4F7", "#2F7D9A", "#1C5366"] };
 const FORMATOS = ["", "Presencial", "Online", "Híbrido"];
+const TIPOS = { texto: "Texto", destaque: "Destaque", botoes: "Botões", fotos: "Fotos", video: "Vídeo", agenda: "Agenda" };
+const ICONES = { texto: "¶", destaque: "▍", botoes: "↗", fotos: "▦", video: "▶", agenda: "📅" };
 let removida = null;
 
-function novaPauta() {
-  return { incluir: true, aberta: true, sessao: "", titulo: "", corpo: "", dq1: "", cor1: "Verde", dq2: "", cor2: "Lima", b1t: "", b1l: "", b2t: "", b2l: "", v1: "", v2: "", img1: "", img2: "", img3: "", img4: "", ag: { dia: "", mes: "", titulo: "", local: "", horario: "", formato: "" }, avisos: [] };
+function novoBloco(t) {
+  if (t === "texto") return { t, h: "" };
+  if (t === "destaque") return { t, x: "", c: "Verde" };
+  if (t === "botoes") return { t, b: [["", ""], ["", ""]] };
+  if (t === "fotos") return { t, u: ["", "", "", ""] };
+  if (t === "video") return { t, u: ["", ""] };
+  return { t: "agenda", dia: "", mes: "", titulo: "", local: "", horario: "", formato: "" };
+}
+function novaPauta() { return { incluir: true, aberta: true, sessao: "", titulo: "", blocos: [novoBloco("texto")], avisos: [] }; }
+// rascunhos antigos (campos fixos) viram blocos
+function migrar(p) {
+  if (p.blocos) return p;
+  const B = [];
+  if (p.corpo) B.push({ t: "texto", h: p.corpo });
+  if (p.dq1) B.push({ t: "destaque", x: p.dq1, c: p.cor1 || "Verde" });
+  if (p.dq2) B.push({ t: "destaque", x: p.dq2, c: p.cor2 || "Lima" });
+  if ([p.img1, p.img2, p.img3, p.img4].some(Boolean)) B.push({ t: "fotos", u: [p.img1 || "", p.img2 || "", p.img3 || "", p.img4 || ""] });
+  if (p.v1 || p.v2) B.push({ t: "video", u: [p.v1 || "", p.v2 || ""] });
+  if (p.b1t || p.b2t) B.push({ t: "botoes", b: [[p.b1t || "", p.b1l || ""], [p.b2t || "", p.b2l || ""]] });
+  if (p.ag && p.ag.dia) B.push({ t: "agenda", ...p.ag });
+  if (!B.length) B.push(novoBloco("texto"));
+  return { incluir: p.incluir !== false, aberta: !!p.aberta, sessao: p.sessao || "", titulo: p.titulo || "", blocos: B, avisos: p.avisos || [] };
 }
 function dataEdicao() {
   const v = $("#data").value;
@@ -434,43 +466,71 @@ function dataEdicao() {
   const dt = new Date(a, m - 1, d);
   return { iso: v, titulo: `${DIAS[dt.getDay()]}, ${d} de ${MESES[m - 1]}`, codigo: `edicao-${v}` };
 }
-const inp = (i, k, rot, val, tipo = "text", ph = "", cls = "") =>
-  `<label class="f ${cls}"><span>${rot}</span><input data-i="${i}" data-k="${k}" type="${tipo}" value="${esc(val)}" placeholder="${esc(ph)}" ${k === "sessao" ? 'list="sessoes"' : ""}></label>`;
-const sel = (i, k, rot, val, ops, cls = "") =>
-  `<label class="f ${cls}"><span>${rot}</span><select data-i="${i}" data-k="${k}">${ops.map((o) => `<option value="${esc(o)}" ${o === val ? "selected" : ""}>${o || "—"}</option>`).join("")}</select></label>`;
-const chips = (i, k, val) => `<div class="chips" role="radiogroup" aria-label="Cor">${CORES.map((c) => `<button type="button" class="chip ${c === val ? "on" : ""}" data-i="${i}" data-cor="${k}" data-v="${c}" style="--bg:${COR_HEX[c][0]};--fx:${COR_HEX[c][1]}" aria-pressed="${c === val}" title="${c}"><i></i>${c}</button>`).join("")}</div>`;
+// campos: data-i (pauta), data-b (bloco), data-k (chave; "b.0.1" = botão 1 link, "u.2" = foto 3)
+const inp = (i, b, k, rot, val, tipo = "text", ph = "", cls = "") =>
+  `<label class="f ${cls}"><span>${rot}</span><input data-i="${i}" ${b !== null ? `data-b="${b}"` : ""} data-k="${k}" type="${tipo}" value="${esc(val)}" placeholder="${esc(ph)}" ${k === "sessao" ? 'list="sessoes"' : ""}></label>`;
+const sel = (i, b, k, rot, val, ops, cls = "") =>
+  `<label class="f ${cls}"><span>${rot}</span><select data-i="${i}" data-b="${b}" data-k="${k}">${ops.map((o) => `<option value="${esc(o)}" ${o === val ? "selected" : ""}>${o || "—"}</option>`).join("")}</select></label>`;
+const chips = (i, b, val) => `<div class="chips" role="radiogroup" aria-label="Cor">${["Verde", "Lima", "Laranja", "Azul"].map((c) => `<button type="button" class="chip ${c === val ? "on" : ""}" data-i="${i}" data-b="${b}" data-cor="${c}" style="--bg:${COR_HEX[c][0]};--fx:${COR_HEX[c][1]}" aria-pressed="${c === val}">${"<i></i>" + c}</button>`).join("")}</div>`;
 
 function resumo(p) {
-  const t = [];
-  if (p.dq1 || p.dq2) t.push(`${[p.dq1, p.dq2].filter(Boolean).length} destaque`);
-  const fotos = [p.img1, p.img2, p.img3, p.img4].filter(Boolean).length;
-  if (fotos) t.push(`${fotos} foto${fotos > 1 ? "s" : ""}`);
-  const vids = [p.v1, p.v2].filter(Boolean).length;
-  if (vids) t.push(`${vids} vídeo${vids > 1 ? "s" : ""}`);
-  const bts = [p.b1t && p.b1l, p.b2t && p.b2l].filter(Boolean).length;
-  if (bts) t.push(`${bts} botão${bts > 1 ? "es" : ""}`);
-  if (p.ag.dia) t.push(`agenda ${p.ag.dia}/${p.ag.mes}`);
-  return t.map((x) => `<span class="tag">${esc(x)}</span>`).join("");
+  const n = {};
+  p.blocos.forEach((b) => (n[b.t] = (n[b.t] || 0) + 1));
+  return Object.keys(TIPOS).filter((t) => n[t]).map((t) => `<span class="tag">${n[t] > 1 ? n[t] + "× " : ""}${TIPOS[t]}</span>`).join("");
+}
+function previaBloco(b, p) {
+  if (b.t === "texto") return b.h ? `<div class="pv-c">${b.h}</div>` : "";
+  if (b.t === "destaque") { const c = COR_HEX[b.c] || COR_HEX.Verde; return b.x ? `<div class="pv-dq" style="background:${c[0]};color:${c[2]};box-shadow:inset 4px 0 0 ${c[1]}">${esc(b.x)}</div>` : ""; }
+  if (b.t === "botoes") { const bs = b.b.filter((x) => x[0] && x[1]); return bs.length ? `<div class="pv-b">${bs.map((x, k) => `<span class="${k ? "b2" : "b1"}">${esc(x[0])} ↗</span>`).join("")}</div>` : ""; }
+  if (b.t === "fotos") { const f = b.u.filter(Boolean); const n = f.length || 1; return `<div class="pv-g n${Math.min(n, 4)}">${(f.length ? f : [""]).map((u) => `<div class="pv-f">${/^https?:/.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${f.length ? "foto" : "fotos enviadas no CMS"}</span></div>`).join("")}</div>`; }
+  if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.map(() => `<div class="pv-v">▶ vídeo do YouTube</div>`).join(""); }
+  if (b.t === "agenda") return b.dia || b.titulo ? `<div class="pv-a"><div class="pv-ad"><b>${esc(b.dia)}</b>${esc(b.mes)}</div><div><small>Agenda &amp; eventos</small><b>${esc(b.titulo || p.titulo)}</b><span>${esc([b.local, b.horario].filter(Boolean).join(" · "))}</span>${b.formato ? `<em>${esc(b.formato)}</em>` : ""}</div></div>` : "";
+  return "";
+}
+function previa(p) {
+  return `<div class="pv">${p.sessao ? `<div class="pv-s">${esc(p.sessao)}</div>` : ""}<div class="pv-t">${esc(p.titulo || "Título da pauta")}</div>${p.blocos.map((b) => previaBloco(b, p)).join("")}</div>`;
 }
 
-function previa(p) {
-  const dq = (t, c) => t ? `<div class="pv-dq" style="background:${COR_HEX[c][0]};color:${COR_HEX[c][2]};box-shadow:inset 4px 0 0 ${COR_HEX[c][1]}">${esc(t)}</div>` : "";
-  const fotos = [p.img1, p.img2, p.img3, p.img4].filter(Boolean);
-  const vids = [p.v1, p.v2].filter((v) => ytId(v));
-  const bts = [[p.b1t, p.b1l, "b1"], [p.b2t, p.b2l, "b2"]].filter((b) => b[0] && b[1]);
-  return `<div class="pv">
-    ${p.sessao ? `<div class="pv-s">${esc(p.sessao)}</div>` : ""}
-    <div class="pv-t">${esc(p.titulo || "Título da pauta")}</div>
-    <div class="pv-c">${p.corpo || ""}</div>
-    ${dq(p.dq1, p.cor1)}${dq(p.dq2, p.cor2)}
-    ${fotos.length ? `<div class="pv-g n${fotos.length}">${fotos.map((f) => `<div class="pv-f">${/^https?:/.test(f) ? `<img src="${esc(f)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>foto</span></div>`).join("")}</div>` : ""}
-    ${vids.map(() => `<div class="pv-v">▶ vídeo do YouTube</div>`).join("")}
-    ${bts.length ? `<div class="pv-b">${bts.map((b) => `<span class="${b[2]}">${esc(b[0])} ↗</span>`).join("")}</div>` : ""}
-    ${p.ag.dia ? `<div class="pv-a"><div class="pv-ad"><b>${esc(p.ag.dia)}</b>${esc(p.ag.mes)}</div><div><small>Agenda &amp; eventos</small><b>${esc(p.ag.titulo || p.titulo)}</b><span>${esc([p.ag.local, p.ag.horario].filter(Boolean).join(" · "))}</span>${p.ag.formato ? `<em>${esc(p.ag.formato)}</em>` : ""}</div></div>` : ""}
+function editorBloco(i, j, b, total) {
+  let corpo = "";
+  if (b.t === "texto") corpo = `
+    <div class="rte-tb" role="toolbar" aria-label="Formatação">
+      <button type="button" data-cmd="bold" title="Negrito"><b>N</b></button>
+      <button type="button" data-cmd="italic" title="Itálico"><i>I</i></button>
+      <button type="button" data-cmd="insertUnorderedList">• Lista</button>
+      <button type="button" data-cmd="insertOrderedList">1. Lista</button>
+      <button type="button" data-cmd="createLink">Link</button>
+      <button type="button" data-cmd="removeFormat">Limpar</button>
+    </div>
+    <div class="rte" contenteditable="true" data-i="${i}" data-b="${j}" data-rte="1">${b.h}</div>`;
+  if (b.t === "destaque") corpo = `<label class="f"><span>Texto do destaque</span><textarea data-i="${i}" data-b="${j}" data-k="x" rows="2" placeholder="Ex.: A participação vale 10 pontos no CooperAtivo.">${esc(b.x)}</textarea></label>${chips(i, j, b.c)}`;
+  if (b.t === "botoes") corpo = `
+    <div class="g2">${inp(i, j, "b.0.0", "Botão 1 (verde) texto", b.b[0][0], "text", "Ex.: Acesse a ata")}${inp(i, j, "b.0.1", "Botão 1 link", b.b[0][1], "url", "https://")}</div>
+    <div class="g2">${inp(i, j, "b.1.0", "Botão 2 (lima) texto", b.b[1][0], "text", "opcional")}${inp(i, j, "b.1.1", "Botão 2 link", b.b[1][1], "url", "https://")}</div>`;
+  if (b.t === "fotos") corpo = `
+    <p class="dica">Links de foto (até 4). Deixe vazio para usar as fotos enviadas no CMS (Image 1–4).</p>
+    <div class="g2">${inp(i, j, "u.0", "Foto 1", b.u[0], "url", "https://")}${inp(i, j, "u.1", "Foto 2", b.u[1], "url", "opcional")}</div>
+    <div class="g2">${inp(i, j, "u.2", "Foto 3", b.u[2], "url", "opcional")}${inp(i, j, "u.3", "Foto 4", b.u[3], "url", "opcional")}</div>`;
+  if (b.t === "video") corpo = `<div class="g2">${inp(i, j, "u.0", "Vídeo 1 (YouTube)", b.u[0], "url", "https://youtu.be/…")}${inp(i, j, "u.1", "Vídeo 2 (YouTube)", b.u[1], "url", "opcional")}</div>`;
+  if (b.t === "agenda") corpo = `
+    <div class="g4">${inp(i, j, "dia", "Dia", b.dia, "text", "18", "sm")}${sel(i, j, "mes", "Mês", b.mes, ["", ...MES3], "sm")}${inp(i, j, "horario", "Horário", b.horario, "text", "19h")}${sel(i, j, "formato", "Formato", b.formato, FORMATOS)}</div>
+    <div class="g2">${inp(i, j, "titulo", "Título do evento", b.titulo, "text", "se vazio, usa o título da pauta")}${inp(i, j, "local", "Local", b.local, "text", "Ex.: Auditório da Sede")}</div>`;
+  return `
+  <div class="bk bk-${b.t}">
+    <div class="bk-h">
+      <span class="bk-ic" aria-hidden="true">${ICONES[b.t]}</span><b>${TIPOS[b.t]}</b>
+      <span class="bk-a">
+        <button type="button" class="ic sm" data-bup="${i}.${j}" ${j === 0 ? "disabled" : ""} aria-label="Subir bloco">↑</button>
+        <button type="button" class="ic sm" data-bdown="${i}.${j}" ${j === total - 1 ? "disabled" : ""} aria-label="Descer bloco">↓</button>
+        <button type="button" class="ic sm del" data-bdel="${i}.${j}" aria-label="Remover bloco">✕</button>
+      </span>
+    </div>
+    <div class="bk-b">${corpo}</div>
   </div>`;
 }
 
 function cartao(p, i) {
+  const avisos = p.avisos.length ? `<span class="tag av-t">${p.avisos.length} aviso${p.avisos.length > 1 ? "s" : ""}</span>` : "";
   return `
   <article class="pt ${p.incluir ? "" : "off"} ${p.aberta ? "open" : ""}" data-card="${i}">
     <header class="pt-h">
@@ -478,13 +538,13 @@ function cartao(p, i) {
       <button type="button" class="pt-t" data-toggle="${i}" aria-expanded="${!!p.aberta}">
         <small>${esc(p.sessao || "SEM SESSÃO")}</small>
         <b>${esc(p.titulo || "(sem título)")}</b>
-        <span class="tags">${resumo(p)}${p.avisos.length ? `<span class="tag av-t">${p.avisos.length} aviso${p.avisos.length > 1 ? "s" : ""}</span>` : ""}</span>
+        <span class="tags">${resumo(p)}${avisos}</span>
       </button>
       <div class="pt-a">
-        <button type="button" class="ic" data-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir" title="Subir">↑</button>
-        <button type="button" class="ic" data-down="${i}" ${i === pautas.length - 1 ? "disabled" : ""} aria-label="Descer" title="Descer">↓</button>
-        <button type="button" class="ic" data-dup="${i}" aria-label="Duplicar" title="Duplicar">⧉</button>
-        <button type="button" class="ic del" data-del="${i}" aria-label="Remover" title="Remover">✕</button>
+        <button type="button" class="ic" data-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir pauta" title="Subir">↑</button>
+        <button type="button" class="ic" data-down="${i}" ${i === pautas.length - 1 ? "disabled" : ""} aria-label="Descer pauta" title="Descer">↓</button>
+        <button type="button" class="ic" data-dup="${i}" aria-label="Duplicar pauta" title="Duplicar">⧉</button>
+        <button type="button" class="ic del" data-del="${i}" aria-label="Remover pauta" title="Remover">✕</button>
         <label class="sw" title="Incluir no CSV"><input type="checkbox" data-i="${i}" data-k="incluir" ${p.incluir ? "checked" : ""}> Incluir</label>
       </div>
     </header>
@@ -492,37 +552,9 @@ function cartao(p, i) {
     <div class="pt-b">
       <div class="pt-form">
         ${p.avisos.length ? `<ul class="av">${p.avisos.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
-        <fieldset><legend>Conteúdo</legend>
-          <div class="g2">${inp(i, "sessao", "Sessão", p.sessao, "text", "Ex.: GOVERNANÇA", "up")}${inp(i, "titulo", "Título", p.titulo)}</div>
-          <div class="f"><span>Texto</span>
-            <div class="rte-tb" role="toolbar" aria-label="Formatação">
-              <button type="button" data-cmd="bold" title="Negrito"><b>N</b></button>
-              <button type="button" data-cmd="italic" title="Itálico"><i>I</i></button>
-              <button type="button" data-cmd="insertUnorderedList" title="Lista">• Lista</button>
-              <button type="button" data-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
-              <button type="button" data-cmd="createLink" title="Link">Link</button>
-              <button type="button" data-cmd="removeFormat" title="Limpar formatação">Limpar</button>
-            </div>
-            <div class="rte" contenteditable="true" data-rte="${i}">${p.corpo}</div>
-          </div>
-        </fieldset>
-        <fieldset><legend>Destaques</legend>
-          ${inp(i, "dq1", "Destaque 1", p.dq1, "text", "opcional")}${chips(i, "cor1", p.cor1)}
-          ${inp(i, "dq2", "Destaque 2", p.dq2, "text", "opcional")}${chips(i, "cor2", p.cor2)}
-        </fieldset>
-        <fieldset><legend>Fotos e vídeos</legend>
-          <div class="g2">${inp(i, "img1", "Foto 1 (link)", p.img1, "url", "https://… ou envie no CMS")}${inp(i, "img2", "Foto 2 (link)", p.img2, "url", "opcional")}</div>
-          <div class="g2">${inp(i, "img3", "Foto 3 (link)", p.img3, "url", "opcional")}${inp(i, "img4", "Foto 4 (link)", p.img4, "url", "opcional")}</div>
-          <div class="g2">${inp(i, "v1", "Vídeo 1 (YouTube)", p.v1, "url", "opcional")}${inp(i, "v2", "Vídeo 2 (YouTube)", p.v2, "url", "opcional")}</div>
-        </fieldset>
-        <fieldset><legend>Botões</legend>
-          <div class="g2">${inp(i, "b1t", "Botão 1 (verde) texto", p.b1t, "text", "Ex.: Acesse a ata")}${inp(i, "b1l", "Botão 1 link", p.b1l, "url", "https://")}</div>
-          <div class="g2">${inp(i, "b2t", "Botão 2 (lima) texto", p.b2t, "text", "opcional")}${inp(i, "b2l", "Botão 2 link", p.b2l, "url", "https://")}</div>
-        </fieldset>
-        <fieldset><legend>Agenda / evento</legend>
-          <div class="g4">${inp(i, "ag.dia", "Dia", p.ag.dia, "text", "18", "sm")}${sel(i, "ag.mes", "Mês", p.ag.mes, ["", ...MES3], "sm")}${inp(i, "ag.horario", "Horário", p.ag.horario, "text", "19h")}${sel(i, "ag.formato", "Formato", p.ag.formato, FORMATOS)}</div>
-          <div class="g2">${inp(i, "ag.titulo", "Título do evento", p.ag.titulo, "text", "se vazio, usa o título da pauta")}${inp(i, "ag.local", "Local", p.ag.local, "text", "Ex.: Auditório da Sede")}</div>
-        </fieldset>
+        <div class="g2">${inp(i, null, "sessao", "Sessão", p.sessao, "text", "Ex.: GOVERNANÇA", "up")}${inp(i, null, "titulo", "Título", p.titulo)}</div>
+        <div class="bks">${p.blocos.map((b, j) => editorBloco(i, j, b, p.blocos.length)).join("")}</div>
+        <div class="addb" role="group" aria-label="Adicionar bloco"><span>Adicionar:</span>${Object.keys(TIPOS).map((t) => `<button type="button" data-addb="${i}" data-t="${t}">+ ${TIPOS[t]}</button>`).join("")}</div>
       </div>
       <aside class="pt-pv"><div class="pv-cab">Prévia</div><div data-pv="${i}">${previa(p)}</div></aside>
     </div>` : ""}
@@ -530,7 +562,7 @@ function cartao(p, i) {
 }
 
 function salvar() {
-  try { localStorage.setItem("conv-informativo", JSON.stringify({ data: $("#data").value, atual: $("#atual").checked, pautas, quando: Date.now() })); } catch (_) {}
+  try { localStorage.setItem("conv-informativo", JSON.stringify({ v: 2, data: $("#data").value, atual: $("#atual").checked, pautas, quando: Date.now() })); } catch (_) {}
 }
 function render() {
   const box = $("#lista");
@@ -554,6 +586,18 @@ function atualizarCartao(i) {
 
 function csvCel(v) { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
 const csvLinha = (arr) => arr.map(csvCel).join(",");
+// blocos limpos para o CMS (sem vazios)
+function blocosFinais(p) {
+  return p.blocos.map((b) => {
+    if (b.t === "texto") return b.h && b.h.replace(/<[^>]+>/g, "").trim() ? { t: "texto", h: b.h } : null;
+    if (b.t === "destaque") return b.x.trim() ? { t: "destaque", x: b.x.trim(), c: b.c } : null;
+    if (b.t === "botoes") { const bs = b.b.filter((x) => x[0].trim() && x[1].trim()); return bs.length ? { t: "botoes", b: bs } : null; }
+    if (b.t === "fotos") return { t: "fotos", u: b.u.filter(Boolean) };
+    if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.length ? { t: "video", u: v } : null; }
+    if (b.t === "agenda") return b.dia || b.titulo ? { t: "agenda", dia: b.dia, mes: b.mes, titulo: b.titulo || p.titulo, local: b.local, horario: b.horario, formato: b.formato } : null;
+    return null;
+  }).filter(Boolean);
+}
 function gerarCsv() {
   const ed = dataEdicao();
   const aviso = $("#avisoData");
@@ -562,7 +606,7 @@ function gerarCsv() {
   const atual = $("#atual").checked;
   $("#tituloEd").textContent = ed.titulo;
   $("#csvEd").value = [csvLinha(["Title", "Slug", "Código", "Data", "Ano", "Atual", "Link externo"]), csvLinha([ed.titulo, ed.codigo, ed.codigo, ed.iso, ed.iso.slice(0, 4), atual ? "true" : "false", ""])].join("\n");
-  const H = ["Title", "Slug", "Código da edição", "Na edição atual", "Ordem", "Sessão", "Corpo", "Destaque 1", "Cor do destaque 1", "Destaque 2", "Cor do destaque 2", "Image 1", "Image 2", "Image 3", "Image 4", "Video 1", "Video 2", "Botão 1 texto", "Botão 1 link", "Botão 2 texto", "Botão 2 link", "Agenda dia", "Agenda mês", "Agenda título", "Agenda local", "Agenda horário", "Agenda formato"];
+  const H = ["Title", "Slug", "Código da edição", "Na edição atual", "Ordem", "Sessão", "Blocos", "Corpo", "Image 1", "Image 2", "Image 3", "Image 4"];
   const usadas = new Set();
   let ordem = 0;
   const linhas = pautas.filter((p) => p.incluir).map((p) => {
@@ -570,8 +614,10 @@ function gerarCsv() {
     let slug = `${ed.iso}-${slugify(p.titulo || "pauta-" + ordem)}`.slice(0, 70).replace(/-+$/, "");
     while (usadas.has(slug)) slug += "-2";
     usadas.add(slug);
-    const ag = p.ag.dia ? p.ag : { dia: "", mes: "", titulo: "", local: "", horario: "", formato: "" };
-    return csvLinha([p.titulo, slug, ed.codigo, atual ? "true" : "false", ordem, p.sessao, p.corpo, p.dq1, p.dq1 ? p.cor1 : "", p.dq2, p.dq2 ? p.cor2 : "", p.img1, p.img2, p.img3, p.img4, p.v1, p.v2, p.b1t, p.b1t ? p.b1l : "", p.b2t, p.b2t ? p.b2l : "", ag.dia, ag.mes, ag.dia ? (ag.titulo || p.titulo) : "", ag.local, ag.horario, ag.formato]);
+    const bl = blocosFinais(p);
+    const corpo = bl.filter((b) => b.t === "texto").map((b) => b.h).join("");
+    const fotos = (bl.find((b) => b.t === "fotos") || { u: [] }).u;
+    return csvLinha([p.titulo, slug, ed.codigo, atual ? "true" : "false", ordem, p.sessao, JSON.stringify(bl), corpo, fotos[0] || "", fotos[1] || "", fotos[2] || "", fotos[3] || ""]);
   });
   $("#csvPt").value = [csvLinha(H), ...linhas].join("\n");
 }
@@ -610,7 +656,7 @@ async function lerArquivo(file) {
     pautas = parse(r.value);
     if (pautas[0]) pautas[0].aberta = true;
     if (!pautas.length) { st.textContent = "Não encontrei pautas. Cada pauta precisa começar com a sessão em MAIÚSCULAS (ex.: GOVERNANÇA) e o título na linha de baixo."; st.className = "st err"; render(); return; }
-    const nAg = pautas.filter((p) => p.ag.dia).length;
+    const nAg = pautas.filter((p) => p.blocos.some((b) => b.t === "agenda")).length;
     st.textContent = `Pronto: ${pautas.length} pautas encontradas em "${file.name}"${nAg ? `, ${nAg} com agenda reconhecida` : ""}. Confira abaixo.`; st.className = "st ok";
     render();
     $("#passo2").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -636,23 +682,33 @@ $("#addPauta").addEventListener("click", () => { pautas.push(novaPauta()); rende
 $("#abrirTodas").addEventListener("click", () => { const abrir = pautas.some((p) => !p.aberta); pautas.forEach((p) => (p.aberta = abrir)); render(); $("#abrirTodas").textContent = abrir ? "Fechar todas" : "Abrir todas"; });
 
 const lista = $("#lista");
+const blocoDe = (el) => (el.dataset.b !== undefined ? pautas[+el.dataset.i].blocos[+el.dataset.b] : null);
 lista.addEventListener("input", (e) => {
   const el = e.target;
-  if (el.dataset.rte !== undefined) { pautas[el.dataset.rte].corpo = limparRte(el.innerHTML); atualizarCartao(+el.dataset.rte); return; }
+  if (el.dataset.rte) { blocoDe(el).h = limparRte(el.innerHTML); atualizarCartao(+el.dataset.i); return; }
   const i = el.dataset.i, k = el.dataset.k;
   if (i === undefined || !k) return;
-  const p = pautas[i];
+  const p = pautas[+i];
   let v = el.type === "checkbox" ? el.checked : el.value;
-  if (k === "sessao") { v = v.toUpperCase(); }
-  if (k.startsWith("ag.")) p.ag[k.slice(3)] = v; else p[k] = v;
-  if (k === "incluir") { render(); return; }
+  const b = blocoDe(el);
+  if (b) {
+    const partes = k.split(".");
+    if (partes[0] === "b") b.b[+partes[1]][+partes[2]] = v;
+    else if (partes[0] === "u") b.u[+partes[1]] = v;
+    else b[k] = v;
+  } else {
+    if (k === "sessao") v = v.toUpperCase();
+    p[k] = v;
+    if (k === "incluir") { render(); return; }
+  }
   atualizarCartao(+i);
 });
 lista.addEventListener("change", (e) => { if (e.target.tagName === "SELECT") e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+const par = (s) => s.split(".").map(Number);
 lista.addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  const d = b.dataset;
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const d = btn.dataset;
   if (d.toggle !== undefined) { const p = pautas[+d.toggle]; p.aberta = !p.aberta; render(); return; }
   if (d.up !== undefined) { const i = +d.up; [pautas[i - 1], pautas[i]] = [pautas[i], pautas[i - 1]]; render(); return; }
   if (d.down !== undefined) { const i = +d.down; [pautas[i + 1], pautas[i]] = [pautas[i], pautas[i + 1]]; render(); return; }
@@ -662,10 +718,18 @@ lista.addEventListener("click", (e) => {
     toast("Pauta removida.", { rotulo: "Desfazer", fn: () => { pautas.splice(removida.i, 0, removida.p); render(); } });
     return;
   }
-  if (d.cor) { pautas[+d.i][d.cor] = d.v; b.parentElement.querySelectorAll(".chip").forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); atualizarCartao(+d.i); return; }
+  if (d.addb !== undefined) { const p = pautas[+d.addb]; p.blocos.push(novoBloco(d.t)); render(); const bks = document.querySelectorAll(`[data-card="${d.addb}"] .bk`); bks[bks.length - 1]?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (d.bup) { const [i, j] = par(d.bup); const B = pautas[i].blocos; [B[j - 1], B[j]] = [B[j], B[j - 1]]; render(); return; }
+  if (d.bdown) { const [i, j] = par(d.bdown); const B = pautas[i].blocos; [B[j + 1], B[j]] = [B[j], B[j + 1]]; render(); return; }
+  if (d.bdel) {
+    const [i, j] = par(d.bdel); const rem = pautas[i].blocos.splice(j, 1)[0]; render();
+    toast(`Bloco "${TIPOS[rem.t]}" removido.`, { rotulo: "Desfazer", fn: () => { pautas[i].blocos.splice(j, 0, rem); render(); } });
+    return;
+  }
+  if (d.cor) { blocoDe(btn).c = d.cor; btn.parentElement.querySelectorAll(".chip").forEach((c) => { c.classList.toggle("on", c === btn); c.setAttribute("aria-pressed", c === btn); }); atualizarCartao(+d.i); return; }
   if (d.cmd) {
     e.preventDefault();
-    const rte = b.closest(".f").querySelector(".rte");
+    const rte = btn.closest(".bk-b").querySelector(".rte");
     rte.focus();
     if (d.cmd === "createLink") { const u = window.prompt ? window.prompt("Endereço do link (https://…)") : ""; if (u) document.execCommand("createLink", false, u); }
     else document.execCommand(d.cmd, false, null);
@@ -716,7 +780,7 @@ document.querySelectorAll("[data-baixar]").forEach((b) => b.addEventListener("cl
   const quando = new Date(r.quando || Date.now()).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   box.innerHTML = `<span>Tem uma montagem salva (${r.pautas.length} pautas, ${esc(quando)}).</span><button type="button" class="btn" id="contRasc">Continuar</button><button type="button" class="btn sec" id="descRasc">Descartar</button>`;
   box.hidden = false;
-  $("#contRasc").onclick = () => { pautas = r.pautas; $("#data").value = r.data || ""; $("#atual").checked = r.atual !== false; box.hidden = true; render(); $("#passo2").scrollIntoView({ behavior: "smooth" }); };
+  $("#contRasc").onclick = () => { pautas = r.pautas.map(migrar); $("#data").value = r.data || ""; $("#atual").checked = r.atual !== false; box.hidden = true; render(); $("#passo2").scrollIntoView({ behavior: "smooth" }); };
   $("#descRasc").onclick = () => { try { localStorage.removeItem("conv-informativo"); } catch (_) {} box.hidden = true; };
 })();
 }
