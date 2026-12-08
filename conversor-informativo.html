@@ -115,6 +115,8 @@ details>summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px;di
 .out textarea{width:100%;min-height:120px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fbfcfb,#0f1b17);color:var(--ink);font:12px/1.45 ui-monospace,Consolas,monospace}
 .btn{min-height:46px;padding:0 20px;border:0;border-radius:100px;background:var(--g);color:#fff;font-weight:700;cursor:pointer}
 .btn.ok{background:var(--dg)}
+.bts{display:flex;flex-wrap:wrap;gap:8px}.bts .btn{flex:1 1 auto}
+.btn.sec{background:transparent;color:var(--g);border:1.5px solid var(--g)}
 .passos{margin:14px 0 0;padding-left:22px;font-size:15px}
 .passos li{margin-bottom:6px}
 @media(max-width:700px){.saida{grid-template-columns:minmax(0,1fr)}}
@@ -122,14 +124,14 @@ details>summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px;di
 <section class="passo" id="passo3" hidden>
   <h2><span class="n">3</span>Copie e cole no Framer</h2>
   <div class="saida">
-    <div class="out"><h3>A · Edição</h3><textarea id="csvEd" readonly></textarea><button class="btn" data-copiar="csvEd">Copiar Edição</button></div>
-    <div class="out"><h3>B · Pautas</h3><textarea id="csvPt" readonly></textarea><button class="btn" data-copiar="csvPt">Copiar Pautas</button></div>
+    <div class="out"><h3>A · Edição</h3><textarea id="csvEd" readonly></textarea><div class="bts"><button class="btn" data-baixar="csvEd" data-nome="edicao">Baixar CSV da Edição</button><button class="btn sec" data-copiar="csvEd">Copiar</button></div></div>
+    <div class="out"><h3>B · Pautas</h3><textarea id="csvPt" readonly></textarea><div class="bts"><button class="btn" data-baixar="csvPt" data-nome="pautas">Baixar CSV das Pautas</button><button class="btn sec" data-copiar="csvPt">Copiar</button></div></div>
   </div>
   <ol class="passos">
     <li>No Framer, abra <b>CMS › Edições</b>. Na edição da semana passada, desligue <b>Atual</b>.</li>
-    <li>Ainda em Edições: <b>Plugins › CSV Import</b>, cole o texto <b>A</b> e clique em <b>Import</b>.</li>
+    <li>Ainda em Edições: <b>Plugins › CSV Import</b>, escolha o arquivo <b>edicao-….csv</b> (ou cole o texto <b>A</b>) e clique em <b>Import</b>.</li>
     <li>Abra <b>CMS › Pautas</b>. Nas pautas da semana passada, desligue <b>Na edição atual</b>.</li>
-    <li>Em Pautas: <b>Plugins › CSV Import</b>, cole o texto <b>B</b> e clique em <b>Import</b>.</li>
+    <li>Em Pautas: <b>Plugins › CSV Import</b>, escolha o arquivo <b>pautas-….csv</b> (ou cole o texto <b>B</b>) e clique em <b>Import</b>.</li>
     <li>Envie as fotos nas pautas que pedirem e clique em <b>Publish</b>.</li>
   </ol>
 </section>
@@ -447,6 +449,20 @@ document.querySelectorAll("[data-copiar]").forEach((b) => b.addEventListener("cl
   try { await navigator.clipboard.writeText(ta.value); b.textContent = "Copiado ✓"; }
   catch (_) { ta.select(); try { document.execCommand("copy"); b.textContent = "Copiado ✓"; } catch (__) { b.textContent = "Selecionado: aperte Ctrl+C"; } }
   b.classList.add("ok");
+  setTimeout(() => { b.textContent = orig; b.classList.remove("ok"); }, 2500);
+}));
+
+document.querySelectorAll("[data-baixar]").forEach((b) => b.addEventListener("click", () => {
+  const ta = $("#" + b.dataset.baixar);
+  if (!ta.value) return;
+  const ed = dataEdicao();
+  const nome = `${b.dataset.nome}-${ed ? ed.iso : "informativo"}.csv`;
+  const blob = new Blob(["\ufeff" + ta.value], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  const orig = b.textContent; b.textContent = "Baixado ✓"; b.classList.add("ok");
   setTimeout(() => { b.textContent = orig; b.classList.remove("ok"); }, 2500);
 }));
 }
