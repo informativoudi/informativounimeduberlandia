@@ -113,7 +113,9 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .rte-tb button{min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:light-dark(#fff,#0f1b17);color:var(--ink);font-size:13px;cursor:pointer}
 .rte-tb button:hover{background:var(--soft)}
 .rte{min-height:120px;max-height:360px;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#0f1b17);color:var(--ink);font-size:15px;line-height:1.55}
-.rte p{margin:0 0 8px}.rte ol,.rte ul{margin:0 0 8px;padding-left:22px}
+.rte p{margin:0 0 8px}
+.rte-dq{min-height:70px;background:var(--bg);color:var(--tx);box-shadow:inset 4px 0 0 var(--fx);border-color:transparent}
+.rte-dq:empty:before{content:attr(data-ph);color:#8a948f}.rte ol,.rte ul{margin:0 0 8px;padding-left:22px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px 0 8px;border-radius:100px;border:1.5px solid transparent;background:var(--bg);color:#22302a;font-size:13px;font-weight:600;cursor:pointer}
 .chip i{width:14px;height:14px;border-radius:50%;background:var(--fx)}
@@ -126,16 +128,18 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .pv-s{color:#00995D;font-size:10.5px;font-weight:700;letter-spacing:.06em}
 .pv-t{color:#004E4C;font-size:17px;font-weight:800;line-height:1.2;margin:2px 0 8px}
 .pv-c p{margin:0 0 6px}.pv-c ol,.pv-c ul{margin:0 0 6px;padding-left:18px}
-.pv-dq{margin-top:10px;padding:9px 11px;border-radius:8px;font-size:12.5px;white-space:pre-line}
-.pv-g{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
+.pv-dq{padding:9px 11px;border-radius:8px;font-size:12.5px;white-space:pre-line}
+.pv-dq.h{white-space:normal}.pv-dq p{margin:0 0 6px}.pv-dq p:last-child,.pv-dq ul:last-child,.pv-dq ol:last-child{margin-bottom:0}.pv-dq ul,.pv-dq ol{margin:0 0 6px;padding-left:18px}
+.pv>*+*{margin-top:12px}.pv>.pv-t{margin-top:2px}.pv-c>:last-child{margin-bottom:0}
+.pv-g{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .pv-g.n1{grid-template-columns:1fr}.pv-g.n3 .pv-f:first-child{grid-column:1/-1}
 .pv-f{position:relative;aspect-ratio:4/3;border-radius:10px 10px 0 10px;background:#eef1ee;overflow:hidden;display:grid;place-items:center;color:#9aa69f;font-size:11px}
 .pv-f img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pv-v{margin-top:8px;aspect-ratio:16/9;border-radius:10px 10px 0 10px;background:#1d2b26;color:#fff;display:grid;place-items:center;font-size:12px}
-.pv-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pv-v{aspect-ratio:16/9;border-radius:10px 10px 0 10px;background:#1d2b26;color:#fff;display:grid;place-items:center;font-size:12px}
+.pv-b{display:flex;flex-wrap:wrap;gap:6px}
 .pv-b span{padding:7px 12px;border-radius:100px;font-size:12px;font-weight:700}
 .pv-b .b1{background:#00995D;color:#fff}.pv-b .b2{background:#B1D34B;color:#004E4C}
-.pv-a{display:flex;gap:10px;margin-top:10px;padding:10px;border-radius:10px;background:#F3F8E1}
+.pv-a{display:flex;gap:10px;padding:10px;border-radius:10px;background:#F3F8E1}
 .pv-ad{flex:none;width:48px;border-radius:8px;background:#B1D34B;color:#004E4C;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 0;font-size:11px;text-transform:uppercase}
 .pv-ad b{font-size:20px;line-height:1}
 .pv-a>div:last-child{display:flex;flex-direction:column;gap:1px;font-size:12px}
@@ -295,12 +299,20 @@ function limparRte(html) {
     if (n.nodeType === 1 && /^(P|DIV|OL|UL|H\d)$/.test(n.tagName)) {
       fecha();
       if (n.tagName === "OL" || n.tagName === "UL") partes.push(limparHtml(n));
-      else { const inner = limparHtml(n).replace(/^<p>|<\/p>$/g, ""); if (inner.replace(/<br>/g, "").trim()) partes.push(`<p>${inner}</p>`); }
-    } else if (n.nodeType === 1 && n.tagName === "BR") { fecha(); }
+      else {
+        const inner = limparHtml(n).replace(/^<p>|<\/p>$/g, "");
+        // linha vazia (Enter a mais) vira um espaço extra, igual para todos
+        if (inner.replace(/<[^>]+>/g, "").trim()) partes.push(`<p>${inner}</p>`); else partes.push("<p><br></p>");
+      }
+    } else if (n.nodeType === 1 && n.tagName === "BR") { if (solto.trim()) fecha(); else partes.push("<p><br></p>"); }
     else solto += n.nodeType === 3 ? esc(n.textContent) : limparHtml(n);
   }
   fecha();
-  return partes.join("");
+  const vazio = "<p><br></p>";
+  const out = partes.filter((p, k) => !(p === vazio && partes[k - 1] === vazio));
+  while (out[0] === vazio) out.shift();
+  while (out[out.length - 1] === vazio) out.pop();
+  return out.join("");
 }
 
 function limparHtml(el) {
@@ -438,7 +450,7 @@ let removida = null;
 
 function novoBloco(t) {
   if (t === "texto") return { t, h: "" };
-  if (t === "destaque") return { t, x: "", c: "Verde" };
+  if (t === "destaque") return { t, h: "", x: "", c: "Verde" };
   if (t === "botoes") return { t, b: [["", ""], ["", ""]] };
   if (t === "fotos") return { t, u: ["", "", "", ""] };
   if (t === "video") return { t, u: ["", ""] };
@@ -480,7 +492,7 @@ function resumo(p) {
 }
 function previaBloco(b, p) {
   if (b.t === "texto") return b.h ? `<div class="pv-c">${b.h}</div>` : "";
-  if (b.t === "destaque") { const c = COR_HEX[b.c] || COR_HEX.Verde; return b.x ? `<div class="pv-dq" style="background:${c[0]};color:${c[2]};box-shadow:inset 4px 0 0 ${c[1]}">${esc(b.x)}</div>` : ""; }
+  if (b.t === "destaque") { const c = COR_HEX[b.c] || COR_HEX.Verde; return (b.x || "").trim() ? `<div class="pv-dq${b.h ? " h" : ""}" style="background:${c[0]};color:${c[2]};box-shadow:inset 4px 0 0 ${c[1]}">${b.h || esc(b.x)}</div>` : ""; }
   if (b.t === "botoes") { const bs = b.b.filter((x) => x[0] && x[1]); return bs.length ? `<div class="pv-b">${bs.map((x, k) => `<span class="${k ? "b2" : "b1"}">${esc(x[0])} ↗</span>`).join("")}</div>` : ""; }
   if (b.t === "fotos") { const f = b.u.filter(Boolean); const n = f.length || 1; return `<div class="pv-g n${Math.min(n, 4)}">${(f.length ? f : [""]).map((u) => `<div class="pv-f">${/^https?:/.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${f.length ? "foto" : "fotos enviadas no CMS"}</span></div>`).join("")}</div>`; }
   if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.map(() => `<div class="pv-v">▶ vídeo do YouTube</div>`).join(""); }
@@ -503,7 +515,16 @@ function editorBloco(i, j, b, total) {
       <button type="button" data-cmd="removeFormat">Limpar</button>
     </div>
     <div class="rte" contenteditable="true" data-i="${i}" data-b="${j}" data-rte="1">${b.h}</div>`;
-  if (b.t === "destaque") corpo = `<label class="f"><span>Texto do destaque</span><textarea data-i="${i}" data-b="${j}" data-k="x" rows="2" placeholder="Ex.: A participação vale 10 pontos no CooperAtivo.">${esc(b.x)}</textarea></label>${chips(i, j, b.c)}`;
+  if (b.t === "destaque") corpo = `${chips(i, j, b.c)}
+    <div class="rte-tb" role="toolbar" aria-label="Formatação do destaque">
+      <button type="button" data-cmd="bold" title="Negrito"><b>N</b></button>
+      <button type="button" data-cmd="italic" title="Itálico"><i>I</i></button>
+      <button type="button" data-cmd="insertUnorderedList">• Lista</button>
+      <button type="button" data-cmd="insertOrderedList">1. Lista</button>
+      <button type="button" data-cmd="createLink">Link</button>
+      <button type="button" data-cmd="removeFormat">Limpar</button>
+    </div>
+    <div class="rte rte-dq" contenteditable="true" data-i="${i}" data-b="${j}" data-rte="1" style="--bg:${(COR_HEX[b.c] || COR_HEX.Verde)[0]};--fx:${(COR_HEX[b.c] || COR_HEX.Verde)[1]};--tx:${(COR_HEX[b.c] || COR_HEX.Verde)[2]}" data-ph="Ex.: A participação vale 10 pontos no CooperAtivo.">${b.h || esc(b.x || "").replace(/\n/g, "<br>")}</div>`;
   if (b.t === "botoes") corpo = `
     <div class="g2">${inp(i, j, "b.0.0", "Botão 1 (verde) texto", b.b[0][0], "text", "Ex.: Acesse a ata")}${inp(i, j, "b.0.1", "Botão 1 link", b.b[0][1], "url", "https://")}</div>
     <div class="g2">${inp(i, j, "b.1.0", "Botão 2 (lima) texto", b.b[1][0], "text", "opcional")}${inp(i, j, "b.1.1", "Botão 2 link", b.b[1][1], "url", "https://")}</div>`;
@@ -590,7 +611,7 @@ const csvLinha = (arr) => arr.map(csvCel).join(",");
 function blocosFinais(p) {
   return p.blocos.map((b) => {
     if (b.t === "texto") return b.h && b.h.replace(/<[^>]+>/g, "").trim() ? { t: "texto", h: b.h } : null;
-    if (b.t === "destaque") return b.x.trim() ? { t: "destaque", x: b.x.trim(), c: b.c } : null;
+    if (b.t === "destaque") return (b.x || "").trim() ? (b.h ? { t: "destaque", h: b.h, x: b.x.trim(), c: b.c } : { t: "destaque", x: b.x.trim(), c: b.c }) : null;
     if (b.t === "botoes") { const bs = b.b.filter((x) => x[0].trim() && x[1].trim()); return bs.length ? { t: "botoes", b: bs } : null; }
     if (b.t === "fotos") return { t: "fotos", u: b.u.filter(Boolean) };
     if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.length ? { t: "video", u: v } : null; }
@@ -685,7 +706,7 @@ const lista = $("#lista");
 const blocoDe = (el) => (el.dataset.b !== undefined ? pautas[+el.dataset.i].blocos[+el.dataset.b] : null);
 lista.addEventListener("input", (e) => {
   const el = e.target;
-  if (el.dataset.rte) { blocoDe(el).h = limparRte(el.innerHTML); atualizarCartao(+el.dataset.i); return; }
+  if (el.dataset.rte) { const b = blocoDe(el); b.h = limparRte(el.innerHTML); if (b.t === "destaque") b.x = el.innerText.trim(); atualizarCartao(+el.dataset.i); return; }
   const i = el.dataset.i, k = el.dataset.k;
   if (i === undefined || !k) return;
   const p = pautas[+i];
@@ -726,7 +747,7 @@ lista.addEventListener("click", (e) => {
     toast(`Bloco "${TIPOS[rem.t]}" removido.`, { rotulo: "Desfazer", fn: () => { pautas[i].blocos.splice(j, 0, rem); render(); } });
     return;
   }
-  if (d.cor) { blocoDe(btn).c = d.cor; btn.parentElement.querySelectorAll(".chip").forEach((c) => { c.classList.toggle("on", c === btn); c.setAttribute("aria-pressed", c === btn); }); atualizarCartao(+d.i); return; }
+  if (d.cor) { blocoDe(btn).c = d.cor; const ed = btn.closest(".bk-b").querySelector(".rte-dq"); if (ed) { const c = COR_HEX[d.cor]; ed.style.setProperty("--bg", c[0]); ed.style.setProperty("--fx", c[1]); ed.style.setProperty("--tx", c[2]); } btn.parentElement.querySelectorAll(".chip").forEach((c) => { c.classList.toggle("on", c === btn); c.setAttribute("aria-pressed", c === btn); }); atualizarCartao(+d.i); return; }
   if (d.cmd) {
     e.preventDefault();
     const rte = btn.closest(".bk-b").querySelector(".rte");
