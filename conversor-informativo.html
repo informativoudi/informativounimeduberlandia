@@ -370,7 +370,7 @@ function limparHtml(el) {
 
 // ---------- agenda: data, horário, local e formato ----------
 const MES_N = { jan: 1, janeiro: 1, fev: 2, fevereiro: 2, mar: 3, "março": 3, marco: 3, abr: 4, abril: 4, mai: 5, maio: 5, jun: 6, junho: 6, jul: 7, julho: 7, ago: 8, agosto: 8, set: 9, setembro: 9, out: 10, outubro: 10, nov: 11, novembro: 11, dez: 12, dezembro: 12 };
-const EVENTO = /(acontece|acontecer[áa]|ser[áa] realizad|realiza[çc][ãa]o|participe|inscri|evento|encontro|palestra|webinar|live|workshop|curso|treinamento|reuni[ãa]o|assembleia|convoca|programe-se|agende|save the date|reserve|data:|quando:|hor[áa]rio:|local:|onde:)/i;
+const EVENTO = /(acontece|acontecer[áa]|ser[áa] realizad|realiza[çc][ãa]o|participe|inscri|evento|encontro|palestra|webinar|live|workshop|curso|treinamento|reuni[ãa]o|assembleia|convoca|mutir[ãa]o|campanha|confraterniza|semin[áa]rio|congresso|jornada|simp[óo]sio|ser[áa] no dia|programe-se|agende|save the date|reserve|data:|quando:|hor[áa]rio:|local:|onde:)/i;
 function detectarAgenda(texto, titulo, edIso) {
   const t = texto.replace(/\u00a0/g, " ");
   if (!EVENTO.test(t + " " + titulo)) return null;
@@ -402,7 +402,7 @@ function detectarAgenda(texto, titulo, edIso) {
   }
   let local = "";
   const tl = t.replace(/\b(Av|Avenida|R|Dr|Dra|Prof|n|nº|N|Pça|Al)\./g, "$1§");
-  const l = tl.match(/(?:local|onde|endere[çc]o)\s*:\s*([^\n.;]{3,90})/i) || tl.match(/\b(?:no|na|em)\s+((?:audit[óo]rio|sal[ãa]o|sede|espa[çc]o|centro|teatro|hotel|gaudium|unidade|sala)[^\n.;]{0,80})/i);
+  const l = tl.match(/(?:local|onde|endere[çc]o)\s*:\s*([^\n.;]{3,90})/i) || tl.match(/\b(?:no|na|em)\s+((?:audit[óo]rio|sal[ãa]o|sede|escola|hospital|clube|parque|pra[çc]a|espa[çc]o|centro|teatro|hotel|gaudium|unidade|sala)[^\n.;]{0,80})/i);
   if (l) local = l[1].replace(/§/g, ".").trim().replace(/\s+/g, " ").replace(/[,.\s]+$/, "").replace(/\.\s*(Presencial|Online|H[íi]brido)$/i, "");
   let formato = "";
   if (/h[íi]brid/i.test(t)) formato = "Híbrido";
@@ -416,7 +416,7 @@ function montarPauta(bruta, i) {
   const p = { incluir: true, aberta: false, sessao: bruta.sessao, titulo: bruta.titulo.replace(/\s+/g, " ").trim(), blocos: [], avisos: [] };
   const B = p.blocos;
   const ultimo = () => B[B.length - 1];
-  const addTexto = (html) => { if (!html) return; const u = ultimo(); if (u && u.t === "texto") u.h += html; else B.push({ t: "texto", h: html }); };
+  const addTexto = (html) => { if (!html) return; const u = ultimo(); if (u && u.t === "sanfona" && !u.it[u.it.length - 1].h) { u.it[u.it.length - 1].h = html; return; } if (u && u.t === "texto") u.h += html; else B.push({ t: "texto", h: html }); };
   let checks = [];
   const fecharChecks = () => { if (checks.length) { addTexto("<ul>" + checks.map((c) => `<li>${c}</li>`).join("") + "</ul>"); checks = []; } };
   let qtBotoes = 0, fotoAvisada = false;
@@ -431,7 +431,7 @@ function montarPauta(bruta, i) {
     }
     const ancoras = [...el.querySelectorAll("a[href]")];
     const urlsSoltas = el.tagName === "P" ? (texto.match(URL_RE) || []) : [];
-    const todosLinks = [...ancoras.map((a) => ({ t: a.textContent.trim(), l: a.getAttribute("href") })), ...urlsSoltas.map((u) => ({ t: "", l: u }))];
+    const todosLinks = [...ancoras.map((a) => ({ t: a.textContent.trim(), l: a.getAttribute("href") })), ...urlsSoltas.map((u) => ({ t: "", l: u }))].filter((x, k, arr) => arr.findIndex((y) => y.l.replace(/\/$/, "") === x.l.replace(/\/$/, "")) === k);
     const yt = todosLinks.filter((x) => ytId(x.l));
     if (yt.length && texto.replace(URL_RE, "").trim().length < 60) {
       fecharChecks();
@@ -461,6 +461,8 @@ function montarPauta(bruta, i) {
     const cit = el.tagName === "P" && texto.match(/^[“"](.{8,400}?)[”"]\s*[–—-]\s*([^,]{2,80})(?:,\s*(.{2,80}))?$/);
     if (cit) { fecharChecks(); B.push({ t: "citacao", x: cit[1].trim(), a: cit[2].trim(), c: (cit[3] || "").trim().replace(/\.$/, "") }); continue; }
     const soNegrito = el.tagName === "P" && texto.length > 2 && texto.length <= 70 && !/[.!?]$/.test(texto.replace(/:$/, "")) && [...el.childNodes].every((n) => (n.nodeType === 3 && !n.textContent.trim()) || (n.nodeType === 1 && /^(STRONG|B)$/.test(n.tagName)));
+    const pergunta = el.tagName === "P" && texto.length > 3 && texto.length <= 140 && /\?$/.test(texto) && [...el.childNodes].every((n) => (n.nodeType === 3 && !n.textContent.trim()) || (n.nodeType === 1 && /^(STRONG|B)$/.test(n.tagName)));
+    if (pergunta && B.length) { fecharChecks(); const u = ultimo(); if (u && u.t === "sanfona") u.it.push({ q: texto, h: "" }); else B.push({ t: "sanfona", it: [{ q: texto, h: "" }] }); continue; }
     if (soNegrito && B.length) { fecharChecks(); B.push({ t: "intertitulo", x: texto.replace(/:$/, "") }); continue; }
     const corDq = Object.keys(DQ_EMOJI).find((e) => texto.startsWith(e));
     if (el.tagName === "P" && corDq && texto.length <= 220) { fecharChecks(); B.push({ t: "destaque", x: texto, c: DQ_EMOJI[corDq] }); continue; }
