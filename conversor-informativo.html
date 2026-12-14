@@ -67,6 +67,8 @@ main{max-width:980px;margin:0 auto;padding:22px max(4vw,14px) 60px;display:grid;
       <li>Cada pauta vira uma pilha de <b>blocos</b> que dá para reordenar e repetir: texto, intertítulo, destaque, botões, fotos, vídeo, agenda, sanfona, citação, números, imagem + texto e linha.</li>
       <li>Se o texto fala de um evento com data futura (ex.: "dia 18/12, às 19h, no Auditório"), a <b>agenda</b> é preenchida sozinha: dia, mês, horário, local e formato.</li>
       <li>A sessão sai sempre em MAIÚSCULAS.</li>
+      <li>Linha curta só em <b>negrito</b> vira <b>intertítulo</b>. Frase entre aspas seguida de “– Nome, Cargo” vira <b>citação</b>.</li>
+      <li>Prazos (“até 30/12”) e períodos (“de 04/12 a 06/01”) não viram agenda.</li>
       <li>Fotos não vão pelo CSV: envie no CMS depois de importar.</li>
     </ul>
   </details>
@@ -156,6 +158,13 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .bk-b{padding:10px;display:grid;gap:8px}
 .bk-destaque{border-left:4px solid #00995D}.bk-botoes{border-left:4px solid #B1D34B}.bk-agenda{border-left:4px solid #9FBE3A}.bk-fotos,.bk-video{border-left:4px solid #2F7D9A}
 .dica{margin:0;font-size:13px;color:var(--mut)}
+.modos{display:flex;gap:6px;flex-wrap:wrap}
+.modo{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px 0 10px;border-radius:100px;border:1.5px solid var(--line);background:light-dark(#fff,#0f1b17);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
+.modo.on{border-color:var(--g);background:var(--soft);color:var(--g)}
+.mi{width:20px;height:14px;display:inline-block}
+.mi-mosaico{background:linear-gradient(currentColor,currentColor) 0 0/9px 14px no-repeat,linear-gradient(currentColor,currentColor) 11px 0/9px 6px no-repeat,linear-gradient(currentColor,currentColor) 11px 8px/9px 6px no-repeat;opacity:.8}
+.mi-carrossel{background:linear-gradient(currentColor,currentColor) 4px 0/12px 14px no-repeat,linear-gradient(currentColor,currentColor) 0 3px/2px 8px no-repeat,linear-gradient(currentColor,currentColor) 18px 3px/2px 8px no-repeat;opacity:.8}
+.pv-cr{position:relative}.pv-cr .pv-f{aspect-ratio:16/10}.pv-cr i{position:absolute;top:42%;width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-weight:800;color:#004E4C;box-shadow:0 2px 6px rgba(0,0,0,.2)}.pv-cr i:first-of-type{left:6px}.pv-cr i:last-of-type{right:6px}.pv-dots{display:flex;justify-content:center;gap:4px;margin-top:6px}.pv-dots b{width:6px;height:6px;border-radius:9px;background:#cfd8d3}.pv-dots b:first-child{width:16px;background:#00995D}
 .sub{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:8px}
 .sub-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--g)}
 .addsub{justify-self:start;min-height:36px;padding:0 14px;border-radius:100px;border:1px dashed var(--g);background:transparent;color:var(--g);font-weight:700;font-size:13px;cursor:pointer}
@@ -261,7 +270,7 @@ const titleCase = (s) => {
 };
 const URL_RE = /https?:\/\/[^\s<>"]+/g;
 const ytId = (u) => (String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1];
-const BTN_WORDS = /(clique|acesse|saiba|participe|inscreva|inscri|confira|veja|leia|baixe|responda|assista|cadastre|ata|edital)/i;
+const BTN_WORDS = /(clique|acess|quero|baixar|ver |saiba|participe|inscreva|inscri|confira|veja|leia|baixe|responda|assista|cadastre|ata|edital)/i;
 const DQ_EMOJI = { "⭐": "Lima", "🌟": "Lima", "📅": "Laranja", "🗓": "Laranja", "⚠": "Laranja", "❗": "Laranja", "📌": "Verde", "💡": "Azul", "ℹ": "Azul" };
 
 let pautas = [];
@@ -283,7 +292,7 @@ function parse(html) {
   for (const el of blocos) {
     const texto = el.textContent.replace(/ /g, " ").trim();
     const tag = el.tagName;
-    if (tag === "P" && isSessao(texto)) {
+    if (tag === "P" && isSessao(texto) && !el.querySelector("a[href]")) {
       if (/^CATEGORIAS?$/i.test(texto)) break;
       atual = { sessao: texto.replace(/\s+/g, " ").replace(/[.:;]+$/, "").trim().toUpperCase(), titulo: "", blocos: [] };
       lista.push(atual);
@@ -353,11 +362,16 @@ function detectarAgenda(texto, titulo, edIso) {
   const t = texto.replace(/\u00a0/g, " ");
   if (!EVENTO.test(t + " " + titulo)) return null;
   let dia, mes, ano;
-  let m = t.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/);
-  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) { dia = +m[1]; mes = +m[2]; ano = m[3] ? +(m[3].length === 2 ? "20" + m[3] : m[3]) : null; }
+  // prazo ("até 30/12") e período ("de 04/12 a 06/01") não são evento
+  const prazo = (idx) => /(at[ée]|prazo|vence|de|a partir de|entre)\s*(o\s+)?(dia\s+)?$/i.test(t.slice(Math.max(0, idx - 18), idx));
+  let m;
+  for (const x of t.matchAll(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/g)) {
+    if (+x[2] >= 1 && +x[2] <= 12 && +x[1] >= 1 && +x[1] <= 31 && !prazo(x.index)) { m = x; dia = +x[1]; mes = +x[2]; ano = x[3] ? +(x[3].length === 2 ? "20" + x[3] : x[3]) : null; break; }
+  }
   if (!dia) {
-    m = t.match(/\b(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
-    if (m) { dia = +m[1]; mes = MES_N[m[2].toLowerCase()]; ano = m[3] ? +m[3] : null; }
+    for (const x of t.matchAll(/\b(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/gi)) {
+      if (!prazo(x.index)) { dia = +x[1]; mes = MES_N[x[2].toLowerCase()]; ano = x[3] ? +x[3] : null; break; }
+    }
   }
   if (!dia || !mes) return null;
   // só vira agenda se a data ainda vai acontecer (a partir do dia da edição)
@@ -374,8 +388,9 @@ function detectarAgenda(texto, titulo, edIso) {
     horario = f(h[1], h[2]) + (h[3] ? ` às ${f(h[3], h[4])}` : "");
   }
   let local = "";
-  const l = t.match(/(?:local|onde|endere[çc]o)\s*:\s*([^\n.;]{3,90})/i) || t.match(/\b(?:no|na|em)\s+((?:audit[óo]rio|sal[ãa]o|sede|espa[çc]o|centro|teatro|hotel|gaudium|unidade|sala)[^\n.;,]{0,70})/i);
-  if (l) local = l[1].trim().replace(/\s+/g, " ");
+  const tl = t.replace(/\b(Av|Avenida|R|Dr|Dra|Prof|n|nº|N|Pça|Al)\./g, "$1§");
+  const l = tl.match(/(?:local|onde|endere[çc]o)\s*:\s*([^\n.;]{3,90})/i) || tl.match(/\b(?:no|na|em)\s+((?:audit[óo]rio|sal[ãa]o|sede|espa[çc]o|centro|teatro|hotel|gaudium|unidade|sala)[^\n.;]{0,80})/i);
+  if (l) local = l[1].replace(/§/g, ".").trim().replace(/\s+/g, " ").replace(/[,.\s]+$/, "").replace(/\.\s*(Presencial|Online|H[íi]brido)$/i, "");
   let formato = "";
   if (/h[íi]brid/i.test(t)) formato = "Híbrido";
   else if (/\b(online|on-line|virtual|teams|zoom|youtube|transmiss[ãa]o|ao vivo)\b/i.test(t)) formato = "Online";
@@ -414,7 +429,8 @@ function montarPauta(bruta, i) {
     }
     if (el.tagName === "P" && todosLinks.length) {
       const semUrl = texto.replace(URL_RE, "").replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, "").trim();
-      if (semUrl.length <= 70 && (BTN_WORDS.test(semUrl) || semUrl === semUrl.toUpperCase())) {
+      const soLink = ancoras.length === 1 && ancoras[0].textContent.trim() === texto && !/^https?:/.test(texto);
+      if (semUrl.length <= 70 && (soLink || BTN_WORDS.test(semUrl) || semUrl === semUrl.toUpperCase())) {
         fecharChecks();
         const l = todosLinks[0].l;
         let t = (todosLinks[0].t && !/^https?:/.test(todosLinks[0].t) ? todosLinks[0].t : semUrl) || "Saiba mais";
@@ -429,6 +445,10 @@ function montarPauta(bruta, i) {
         continue;
       }
     }
+    const cit = el.tagName === "P" && texto.match(/^[“"](.{8,400}?)[”"]\s*[–—-]\s*([^,]{2,80})(?:,\s*(.{2,80}))?$/);
+    if (cit) { fecharChecks(); B.push({ t: "citacao", x: cit[1].trim(), a: cit[2].trim(), c: (cit[3] || "").trim().replace(/\.$/, "") }); continue; }
+    const soNegrito = el.tagName === "P" && texto.length > 2 && texto.length <= 70 && !/[.!?]$/.test(texto.replace(/:$/, "")) && [...el.childNodes].every((n) => (n.nodeType === 3 && !n.textContent.trim()) || (n.nodeType === 1 && /^(STRONG|B)$/.test(n.tagName)));
+    if (soNegrito && B.length) { fecharChecks(); B.push({ t: "intertitulo", x: texto.replace(/:$/, "") }); continue; }
     const corDq = Object.keys(DQ_EMOJI).find((e) => texto.startsWith(e));
     if (el.tagName === "P" && corDq && texto.length <= 220) { fecharChecks(); B.push({ t: "destaque", x: texto, c: DQ_EMOJI[corDq] }); continue; }
     if (el.tagName === "P" && /^(✅|✔|☑|•|-|–)\s*/.test(texto)) { checks.push(esc(texto.replace(/^(✅|✔|☑|•|-|–)\s*/, ""))); continue; }
@@ -466,7 +486,7 @@ function novoBloco(t) {
   if (t === "texto") return { t, h: "" };
   if (t === "destaque") return { t, h: "", x: "", c: "Verde" };
   if (t === "botoes") return { t, b: [["", ""], ["", ""]] };
-  if (t === "fotos") return { t, u: ["", "", "", ""] };
+  if (t === "fotos") return { t, modo: "mosaico", u: ["", "", "", ""] };
   if (t === "video") return { t, u: ["", ""] };
   if (t === "intertitulo") return { t, x: "" };
   if (t === "sanfona") return { t, it: [{ q: "", h: "" }] };
@@ -514,6 +534,7 @@ function previaBloco(b, p) {
   if (b.t === "texto") return b.h ? `<div class="pv-c">${b.h}</div>` : "";
   if (b.t === "destaque") { const c = COR_HEX[b.c] || COR_HEX.Verde; return (b.x || "").trim() ? `<div class="pv-dq${b.h ? " h" : ""}" style="background:${c[0]};color:${c[2]};box-shadow:inset 4px 0 0 ${c[1]}">${b.h || esc(b.x)}</div>` : ""; }
   if (b.t === "botoes") { const bs = b.b.filter((x) => x[0] && x[1]); return bs.length ? `<div class="pv-b">${bs.map((x, k) => `<span class="${k ? "b2" : "b1"}">${esc(x[0])} ↗</span>`).join("")}</div>` : ""; }
+  if (b.t === "fotos" && b.modo === "carrossel") { const f = b.u.filter(Boolean); return `<div class="pv-cr"><div class="pv-f">${f[0] && /^https?:/.test(f[0]) ? `<img src="${esc(f[0])}" alt="" onerror="this.remove()">` : ""}<span>${f.length ? "carrossel · " + f.length + " fotos" : "carrossel · fotos do CMS"}</span></div><i>‹</i><i>›</i><div class="pv-dots"><b></b><b></b><b></b></div></div>`; }
   if (b.t === "fotos") { const f = b.u.filter(Boolean); const n = f.length || 1; return `<div class="pv-g n${Math.min(n, 4)}">${(f.length ? f : [""]).map((u) => `<div class="pv-f">${/^https?:/.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${f.length ? "foto" : "fotos enviadas no CMS"}</span></div>`).join("")}</div>`; }
   if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.map(() => `<div class="pv-v">▶ vídeo do YouTube</div>`).join(""); }
   if (b.t === "agenda") return b.dia || b.titulo ? `<div class="pv-a"><div class="pv-ad"><b>${esc(b.dia)}</b>${esc(b.mes)}</div><div><small>Agenda &amp; eventos</small><b>${esc(b.titulo || p.titulo)}</b><span>${esc([b.local, b.horario].filter(Boolean).join(" · "))}</span>${b.formato ? `<em>${esc(b.formato)}</em>` : ""}</div></div>` : "";
@@ -566,6 +587,7 @@ function editorBloco(i, j, b, total) {
     <div class="g2">${inp(i, j, "b.0.0", "Botão 1 (verde) texto", b.b[0][0], "text", "Ex.: Acesse a ata")}${inp(i, j, "b.0.1", "Botão 1 link", b.b[0][1], "url", "https://")}</div>
     <div class="g2">${inp(i, j, "b.1.0", "Botão 2 (lima) texto", b.b[1][0], "text", "opcional")}${inp(i, j, "b.1.1", "Botão 2 link", b.b[1][1], "url", "https://")}</div>`;
   if (b.t === "fotos") corpo = `
+    <div class="modos" role="radiogroup" aria-label="Visualização">${["mosaico", "carrossel"].map((m) => `<button type="button" class="modo ${(b.modo || "mosaico") === m ? "on" : ""}" data-i="${i}" data-b="${j}" data-modo="${m}" aria-pressed="${(b.modo || "mosaico") === m}"><span class="mi mi-${m}" aria-hidden="true"></span>${m === "mosaico" ? "Mosaico" : "Carrossel"}</button>`).join("")}</div>
     <p class="dica">Links de foto (até 4). Deixe vazio para usar as fotos enviadas no CMS (Image 1–4).</p>
     <div class="g2">${inp(i, j, "u.0", "Foto 1", b.u[0], "url", "https://")}${inp(i, j, "u.1", "Foto 2", b.u[1], "url", "opcional")}</div>
     <div class="g2">${inp(i, j, "u.2", "Foto 3", b.u[2], "url", "opcional")}${inp(i, j, "u.3", "Foto 4", b.u[3], "url", "opcional")}</div>`;
@@ -667,7 +689,7 @@ function blocosFinais(p) {
     if (b.t === "texto") return b.h && b.h.replace(/<[^>]+>/g, "").trim() ? { t: "texto", h: b.h } : null;
     if (b.t === "destaque") return (b.x || "").trim() ? (b.h ? { t: "destaque", h: b.h, x: b.x.trim(), c: b.c } : { t: "destaque", x: b.x.trim(), c: b.c }) : null;
     if (b.t === "botoes") { const bs = b.b.filter((x) => x[0].trim() && x[1].trim()); return bs.length ? { t: "botoes", b: bs } : null; }
-    if (b.t === "fotos") return { t: "fotos", u: b.u.filter(Boolean) };
+    if (b.t === "fotos") return { t: "fotos", modo: b.modo || "mosaico", u: b.u.filter(Boolean) };
     if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.length ? { t: "video", u: v } : null; }
     if (b.t === "intertitulo") return b.x.trim() ? { t: "intertitulo", x: b.x.trim() } : null;
     if (b.t === "sanfona") { const its = b.it.filter((x) => x.q.trim()).map((x) => ({ q: x.q.trim(), h: x.h })); return its.length ? { t: "sanfona", it: its } : null; }
@@ -818,6 +840,7 @@ lista.addEventListener("click", (e) => {
     toast(`Bloco "${TIPOS[rem.t]}" removido.`, { rotulo: "Desfazer", fn: () => { pautas[i].blocos.splice(j, 0, rem); render(); } });
     return;
   }
+  if (d.modo) { blocoDe(btn).modo = d.modo; render(); return; }
   if (d.cor) { blocoDe(btn).c = d.cor; const ed = btn.closest(".bk-b").querySelector(".rte-dq"); if (ed) { const c = COR_HEX[d.cor]; ed.style.setProperty("--bg", c[0]); ed.style.setProperty("--fx", c[1]); ed.style.setProperty("--tx", c[2]); } btn.parentElement.querySelectorAll(".chip").forEach((c) => { c.classList.toggle("on", c === btn); c.setAttribute("aria-pressed", c === btn); }); atualizarCartao(+d.i); return; }
   if (d.cmd) {
     e.preventDefault();
