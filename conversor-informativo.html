@@ -64,7 +64,7 @@ main{max-width:980px;margin:0 auto;padding:22px max(4vw,14px) 60px;display:grid;
       <li>Tudo antes da primeira sessão (planejamento) e a lista "CATEGORIAS" no fim são ignorados.</li>
       <li>Linha curta com link (ex.: "ACESSE A ATA AQUI") vira <b>botão</b>. Link do YouTube vira <b>vídeo</b>.</li>
       <li>Linha que começa com ⭐ ou 📅 vira <b>caixa de destaque</b>, no mesmo lugar em que está no Word. Linhas com ✅ viram lista.</li>
-      <li>Cada pauta vira uma pilha de <b>blocos</b> (texto, destaque, botões, fotos, vídeo, agenda) que dá para reordenar e repetir.</li>
+      <li>Cada pauta vira uma pilha de <b>blocos</b> que dá para reordenar e repetir: texto, intertítulo, destaque, botões, fotos, vídeo, agenda, sanfona, citação, números, imagem + texto e linha.</li>
       <li>Se o texto fala de um evento com data futura (ex.: "dia 18/12, às 19h, no Auditório"), a <b>agenda</b> é preenchida sozinha: dia, mês, horário, local e formato.</li>
       <li>A sessão sai sempre em MAIÚSCULAS.</li>
       <li>Fotos não vão pelo CSV: envie no CMS depois de importar.</li>
@@ -156,6 +156,19 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .bk-b{padding:10px;display:grid;gap:8px}
 .bk-destaque{border-left:4px solid #00995D}.bk-botoes{border-left:4px solid #B1D34B}.bk-agenda{border-left:4px solid #9FBE3A}.bk-fotos,.bk-video{border-left:4px solid #2F7D9A}
 .dica{margin:0;font-size:13px;color:var(--mut)}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:8px}
+.sub-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--g)}
+.addsub{justify-self:start;min-height:36px;padding:0 14px;border-radius:100px;border:1px dashed var(--g);background:transparent;color:var(--g);font-weight:700;font-size:13px;cursor:pointer}
+.g-num{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;gap:8px;align-items:end}
+.g3c{display:grid;grid-template-columns:110px minmax(0,1fr) 130px;gap:10px;align-items:end}
+.bk-sanfona,.bk-intertitulo{border-left:4px solid #004E4C}.bk-citacao{border-left:4px solid #B1D34B}.bk-numeros{border-left:4px solid #00995D}.bk-imagemtexto{border-left:4px solid #2F7D9A}.bk-divisor{border-left:4px solid #c9c2b6}
+.pv-h3{font-size:14.5px;font-weight:800;color:#004E4C}
+.pv-sf{display:grid;gap:5px}.pv-sf details{border:1px solid #e3ebe6;border-radius:8px}.pv-sf summary{list-style:none;display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-weight:700;color:#004E4C;cursor:pointer;font-size:12.5px}.pv-sf summary::-webkit-details-marker{display:none}.pv-sf details>div{padding:0 10px 8px;font-size:12.5px}.pv-sf details>div p{margin:0 0 5px}
+.pv-ct{margin:0;padding:2px 0 2px 12px;border-left:3px solid #B1D34B}.pv-ct blockquote{margin:0;font-style:italic;font-weight:600;color:#004E4C}.pv-ct figcaption{font-size:11.5px;color:#6b5f52;margin-top:4px}.pv-ct figcaption b{color:#00995D}
+.pv-nm{display:grid;grid-template-columns:1fr 1fr;gap:5px}.pv-nm div{padding:8px;border-radius:8px 8px 0 8px;background:#EEF6F0}.pv-nm b{display:block;font-size:18px;color:#00995D;line-height:1.1}.pv-nm span{font-size:11px}
+.pv-imt{display:grid;grid-template-columns:2fr 3fr;gap:8px;align-items:start}.pv-imt.dir{grid-template-columns:3fr 2fr}.pv-imt.dir .pv-f{order:2}
+.pv-dv{border:0;height:1px;background:#E8E1D6;margin:0}
+@media(max-width:600px){.g-num{grid-template-columns:90px minmax(0,1fr) 34px}.g3c{grid-template-columns:1fr 1fr}}
 .addb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;border:2px dashed light-dark(#cfe2d7,#2f5546);border-radius:10px}
 .addb span{font-size:13px;color:var(--mut);margin-right:2px}
 .addb button{min-height:36px;padding:0 12px;border-radius:100px;border:1px solid var(--g);background:light-dark(#fff,#0f1b17);color:var(--g);font-weight:700;font-size:13px;cursor:pointer}
@@ -444,8 +457,9 @@ function montarPauta(bruta, i) {
 // ---------- montador ----------
 const COR_HEX = { Verde: ["#EEF6F0", "#00995D", "#00573A"], Lima: ["#F3F8E1", "#9FBE3A", "#3E5410"], Laranja: ["#FFF3E7", "#F47920", "#8A3D05"], Azul: ["#EAF4F7", "#2F7D9A", "#1C5366"] };
 const FORMATOS = ["", "Presencial", "Online", "Híbrido"];
-const TIPOS = { texto: "Texto", destaque: "Destaque", botoes: "Botões", fotos: "Fotos", video: "Vídeo", agenda: "Agenda" };
-const ICONES = { texto: "¶", destaque: "▍", botoes: "↗", fotos: "▦", video: "▶", agenda: "📅" };
+const TIPOS = { texto: "Texto", intertitulo: "Intertítulo", destaque: "Destaque", botoes: "Botões", fotos: "Fotos", video: "Vídeo", agenda: "Agenda", sanfona: "Sanfona", citacao: "Citação", numeros: "Números", imagemtexto: "Imagem + texto", divisor: "Linha" };
+const ICONES = { texto: "¶", intertitulo: "H", destaque: "▍", botoes: "↗", fotos: "▦", video: "▶", agenda: "📅", sanfona: "▾", citacao: "❝", numeros: "#", imagemtexto: "◧", divisor: "—" };
+const DICAS = { sanfona: "Perguntas e respostas, regras, passo a passo: cada item tem um título que abre o texto.", citacao: "Fala de alguém, com nome e cargo.", numeros: "Até 4 números grandes com legenda (ex.: 89,36% · votos favoráveis).", imagemtexto: "Uma foto ao lado do texto (no celular fica em cima).", intertitulo: "Subtítulo para dividir uma pauta longa.", divisor: "Uma linha fina para separar partes da pauta." };
 let removida = null;
 
 function novoBloco(t) {
@@ -454,6 +468,12 @@ function novoBloco(t) {
   if (t === "botoes") return { t, b: [["", ""], ["", ""]] };
   if (t === "fotos") return { t, u: ["", "", "", ""] };
   if (t === "video") return { t, u: ["", ""] };
+  if (t === "intertitulo") return { t, x: "" };
+  if (t === "sanfona") return { t, it: [{ q: "", h: "" }] };
+  if (t === "citacao") return { t, x: "", a: "", c: "" };
+  if (t === "numeros") return { t, it: [{ v: "", l: "" }, { v: "", l: "" }] };
+  if (t === "imagemtexto") return { t, n: "1", u: "", lado: "esquerda", h: "" };
+  if (t === "divisor") return { t };
   return { t: "agenda", dia: "", mes: "", titulo: "", local: "", horario: "", formato: "" };
 }
 function novaPauta() { return { incluir: true, aberta: true, sessao: "", titulo: "", blocos: [novoBloco("texto")], avisos: [] }; }
@@ -499,10 +519,27 @@ function previaBloco(b, p) {
   if (b.t === "agenda") return b.dia || b.titulo ? `<div class="pv-a"><div class="pv-ad"><b>${esc(b.dia)}</b>${esc(b.mes)}</div><div><small>Agenda &amp; eventos</small><b>${esc(b.titulo || p.titulo)}</b><span>${esc([b.local, b.horario].filter(Boolean).join(" · "))}</span>${b.formato ? `<em>${esc(b.formato)}</em>` : ""}</div></div>` : "";
   return "";
 }
+function previaExtra(b, p) {
+  if (b.t === "intertitulo") return b.x ? `<div class="pv-h3">${esc(b.x)}</div>` : "";
+  if (b.t === "sanfona") { const its = b.it.filter((x) => x.q); return its.length ? `<div class="pv-sf">${its.map((x, s) => `<details ${s === 0 ? "open" : ""}><summary>${esc(x.q)}<i>▾</i></summary><div>${x.h}</div></details>`).join("")}</div>` : ""; }
+  if (b.t === "citacao") return b.x ? `<figure class="pv-ct"><blockquote>“${esc(b.x)}”</blockquote>${b.a || b.c ? `<figcaption><b>${esc(b.a)}</b>${b.a && b.c ? " · " : ""}${esc(b.c)}</figcaption>` : ""}</figure>` : "";
+  if (b.t === "numeros") { const its = b.it.filter((x) => x.v); return its.length ? `<div class="pv-nm">${its.map((x) => `<div><b>${esc(x.v)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>` : ""; }
+  if (b.t === "imagemtexto") { const img = b.n === "link" && /^https?:/.test(b.u) ? `<img src="${esc(b.u)}" alt="" onerror="this.remove()">` : ""; return `<div class="pv-imt ${b.lado === "direita" ? "dir" : ""}"><div class="pv-f">${img}<span>${b.n === "link" ? "foto" : "Image " + esc(b.n)}</span></div><div class="pv-c">${b.h}</div></div>`; }
+  if (b.t === "divisor") return `<hr class="pv-dv">`;
+  return "";
+}
 function previa(p) {
-  return `<div class="pv">${p.sessao ? `<div class="pv-s">${esc(p.sessao)}</div>` : ""}<div class="pv-t">${esc(p.titulo || "Título da pauta")}</div>${p.blocos.map((b) => previaBloco(b, p)).join("")}</div>`;
+  return `<div class="pv">${p.sessao ? `<div class="pv-s">${esc(p.sessao)}</div>` : ""}<div class="pv-t">${esc(p.titulo || "Título da pauta")}</div>${p.blocos.map((b) => previaBloco(b, p) || previaExtra(b, p)).join("")}</div>`;
 }
 
+const barraRte = () => `<div class="rte-tb" role="toolbar" aria-label="Formatação">
+      <button type="button" data-cmd="bold" title="Negrito"><b>N</b></button>
+      <button type="button" data-cmd="italic" title="Itálico"><i>I</i></button>
+      <button type="button" data-cmd="insertUnorderedList">• Lista</button>
+      <button type="button" data-cmd="insertOrderedList">1. Lista</button>
+      <button type="button" data-cmd="createLink">Link</button>
+      <button type="button" data-cmd="removeFormat">Limpar</button>
+    </div>`;
 function editorBloco(i, j, b, total) {
   let corpo = "";
   if (b.t === "texto") corpo = `
@@ -533,6 +570,23 @@ function editorBloco(i, j, b, total) {
     <div class="g2">${inp(i, j, "u.0", "Foto 1", b.u[0], "url", "https://")}${inp(i, j, "u.1", "Foto 2", b.u[1], "url", "opcional")}</div>
     <div class="g2">${inp(i, j, "u.2", "Foto 3", b.u[2], "url", "opcional")}${inp(i, j, "u.3", "Foto 4", b.u[3], "url", "opcional")}</div>`;
   if (b.t === "video") corpo = `<div class="g2">${inp(i, j, "u.0", "Vídeo 1 (YouTube)", b.u[0], "url", "https://youtu.be/…")}${inp(i, j, "u.1", "Vídeo 2 (YouTube)", b.u[1], "url", "opcional")}</div>`;
+  if (b.t === "intertitulo") corpo = inp(i, j, "x", "Intertítulo", b.x, "text", "Ex.: Como participar");
+  if (b.t === "sanfona") corpo = `${b.it.map((x, s) => `
+    <div class="sub">
+      <div class="sub-h"><span>Item ${s + 1}</span><button type="button" class="ic sm del" data-subdel="${i}.${j}.${s}" ${b.it.length < 2 ? "disabled" : ""} aria-label="Remover item">✕</button></div>
+      ${inp(i, j, `it.${s}.q`, "Título (o que aparece fechado)", x.q, "text", "Ex.: Quem pode participar?")}
+      <div class="f"><span>Texto (aparece ao abrir)</span>${barraRte()}<div class="rte" contenteditable="true" data-i="${i}" data-b="${j}" data-rte="1" data-path="it.${s}.h">${x.h}</div></div>
+    </div>`).join("")}
+    <button type="button" class="addsub" data-subadd="${i}.${j}">+ Item</button>`;
+  if (b.t === "citacao") corpo = `<label class="f"><span>Citação</span><textarea data-i="${i}" data-b="${j}" data-k="x" rows="3" placeholder="Ex.: Cooperar é crescer junto.">${esc(b.x)}</textarea></label>
+    <div class="g2">${inp(i, j, "a", "Nome", b.a, "text", "Ex.: Dr. Fulano de Tal")}${inp(i, j, "c", "Cargo", b.c, "text", "Ex.: Presidente")}</div>`;
+  if (b.t === "numeros") corpo = `${b.it.map((x, s) => `
+    <div class="g-num">${inp(i, j, `it.${s}.v`, `Número ${s + 1}`, x.v, "text", "89,36%")}${inp(i, j, `it.${s}.l`, "Legenda", x.l, "text", "votos favoráveis")}<button type="button" class="ic sm del" data-subdel="${i}.${j}.${s}" ${b.it.length < 2 ? "disabled" : ""} aria-label="Remover número">✕</button></div>`).join("")}
+    ${b.it.length < 4 ? `<button type="button" class="addsub" data-subadd="${i}.${j}">+ Número</button>` : ""}`;
+  if (b.t === "imagemtexto") corpo = `
+    <div class="g3c">${sel(i, j, "n", "Foto", b.n, ["1", "2", "3", "4", "link"], "")}${b.n === "link" ? inp(i, j, "u", "Link da foto", b.u, "url", "https://") : `<p class="dica">Usa a foto enviada no CMS em <b>Image ${esc(b.n)}</b>.</p>`}${sel(i, j, "lado", "Foto do lado", b.lado, ["esquerda", "direita"])}</div>
+    <div class="f"><span>Texto ao lado da foto</span>${barraRte()}<div class="rte" contenteditable="true" data-i="${i}" data-b="${j}" data-rte="1">${b.h}</div></div>`;
+  if (b.t === "divisor") corpo = `<p class="dica">Linha fina separando as partes da pauta.</p>`;
   if (b.t === "agenda") corpo = `
     <div class="g4">${inp(i, j, "dia", "Dia", b.dia, "text", "18", "sm")}${sel(i, j, "mes", "Mês", b.mes, ["", ...MES3], "sm")}${inp(i, j, "horario", "Horário", b.horario, "text", "19h")}${sel(i, j, "formato", "Formato", b.formato, FORMATOS)}</div>
     <div class="g2">${inp(i, j, "titulo", "Título do evento", b.titulo, "text", "se vazio, usa o título da pauta")}${inp(i, j, "local", "Local", b.local, "text", "Ex.: Auditório da Sede")}</div>`;
@@ -546,7 +600,7 @@ function editorBloco(i, j, b, total) {
         <button type="button" class="ic sm del" data-bdel="${i}.${j}" aria-label="Remover bloco">✕</button>
       </span>
     </div>
-    <div class="bk-b">${corpo}</div>
+    <div class="bk-b">${DICAS[b.t] && b.t !== "divisor" ? `<p class="dica">${DICAS[b.t]}</p>` : ""}${corpo}</div>
   </div>`;
 }
 
@@ -615,6 +669,12 @@ function blocosFinais(p) {
     if (b.t === "botoes") { const bs = b.b.filter((x) => x[0].trim() && x[1].trim()); return bs.length ? { t: "botoes", b: bs } : null; }
     if (b.t === "fotos") return { t: "fotos", u: b.u.filter(Boolean) };
     if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.length ? { t: "video", u: v } : null; }
+    if (b.t === "intertitulo") return b.x.trim() ? { t: "intertitulo", x: b.x.trim() } : null;
+    if (b.t === "sanfona") { const its = b.it.filter((x) => x.q.trim()).map((x) => ({ q: x.q.trim(), h: x.h })); return its.length ? { t: "sanfona", it: its } : null; }
+    if (b.t === "citacao") return b.x.trim() ? { t: "citacao", x: b.x.trim(), a: b.a.trim(), c: b.c.trim() } : null;
+    if (b.t === "numeros") { const its = b.it.filter((x) => x.v.trim()).map((x) => ({ v: x.v.trim(), l: x.l.trim() })); return its.length ? { t: "numeros", it: its } : null; }
+    if (b.t === "imagemtexto") return { t: "imagemtexto", n: b.n === "link" ? "" : b.n, u: b.n === "link" ? b.u : "", lado: b.lado, h: b.h };
+    if (b.t === "divisor") return { t: "divisor" };
     if (b.t === "agenda") return b.dia || b.titulo ? { t: "agenda", dia: b.dia, mes: b.mes, titulo: b.titulo || p.titulo, local: b.local, horario: b.horario, formato: b.formato } : null;
     return null;
   }).filter(Boolean);
@@ -702,21 +762,30 @@ $("#zero").addEventListener("click", () => {
 $("#addPauta").addEventListener("click", () => { pautas.push(novaPauta()); render(); document.querySelector(`[data-card="${pautas.length - 1}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); });
 $("#abrirTodas").addEventListener("click", () => { const abrir = pautas.some((p) => !p.aberta); pautas.forEach((p) => (p.aberta = abrir)); render(); $("#abrirTodas").textContent = abrir ? "Fechar todas" : "Abrir todas"; });
 
+function setPath(obj, path, v) {
+  const ps = path.split(".");
+  let o = obj;
+  for (let q = 0; q < ps.length - 1; q++) o = o[/^\d+$/.test(ps[q]) ? +ps[q] : ps[q]];
+  const last = ps[ps.length - 1];
+  o[/^\d+$/.test(last) ? +last : last] = v;
+}
 const lista = $("#lista");
 const blocoDe = (el) => (el.dataset.b !== undefined ? pautas[+el.dataset.i].blocos[+el.dataset.b] : null);
 lista.addEventListener("input", (e) => {
   const el = e.target;
-  if (el.dataset.rte) { const b = blocoDe(el); b.h = limparRte(el.innerHTML); if (b.t === "destaque") b.x = el.innerText.trim(); atualizarCartao(+el.dataset.i); return; }
+  if (el.dataset.rte) {
+    const b = blocoDe(el); const html = limparRte(el.innerHTML);
+    if (el.dataset.path) setPath(b, el.dataset.path, html); else { b.h = html; if (b.t === "destaque") b.x = el.innerText.trim(); }
+    atualizarCartao(+el.dataset.i); return;
+  }
   const i = el.dataset.i, k = el.dataset.k;
   if (i === undefined || !k) return;
   const p = pautas[+i];
   let v = el.type === "checkbox" ? el.checked : el.value;
   const b = blocoDe(el);
   if (b) {
-    const partes = k.split(".");
-    if (partes[0] === "b") b.b[+partes[1]][+partes[2]] = v;
-    else if (partes[0] === "u") b.u[+partes[1]] = v;
-    else b[k] = v;
+    setPath(b, k, v);
+    if (k === "n") { render(); return; }
   } else {
     if (k === "sessao") v = v.toUpperCase();
     p[k] = v;
@@ -742,6 +811,8 @@ lista.addEventListener("click", (e) => {
   if (d.addb !== undefined) { const p = pautas[+d.addb]; p.blocos.push(novoBloco(d.t)); render(); const bks = document.querySelectorAll(`[data-card="${d.addb}"] .bk`); bks[bks.length - 1]?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (d.bup) { const [i, j] = par(d.bup); const B = pautas[i].blocos; [B[j - 1], B[j]] = [B[j], B[j - 1]]; render(); return; }
   if (d.bdown) { const [i, j] = par(d.bdown); const B = pautas[i].blocos; [B[j + 1], B[j]] = [B[j], B[j + 1]]; render(); return; }
+  if (d.subadd) { const [i, j] = par(d.subadd); const b = pautas[i].blocos[j]; b.it.push(b.t === "sanfona" ? { q: "", h: "" } : { v: "", l: "" }); render(); return; }
+  if (d.subdel) { const [i, j, s] = par(d.subdel); pautas[i].blocos[j].it.splice(s, 1); render(); return; }
   if (d.bdel) {
     const [i, j] = par(d.bdel); const rem = pautas[i].blocos.splice(j, 1)[0]; render();
     toast(`Bloco "${TIPOS[rem.t]}" removido.`, { rotulo: "Desfazer", fn: () => { pautas[i].blocos.splice(j, 0, rem); render(); } });
@@ -750,7 +821,7 @@ lista.addEventListener("click", (e) => {
   if (d.cor) { blocoDe(btn).c = d.cor; const ed = btn.closest(".bk-b").querySelector(".rte-dq"); if (ed) { const c = COR_HEX[d.cor]; ed.style.setProperty("--bg", c[0]); ed.style.setProperty("--fx", c[1]); ed.style.setProperty("--tx", c[2]); } btn.parentElement.querySelectorAll(".chip").forEach((c) => { c.classList.toggle("on", c === btn); c.setAttribute("aria-pressed", c === btn); }); atualizarCartao(+d.i); return; }
   if (d.cmd) {
     e.preventDefault();
-    const rte = btn.closest(".bk-b").querySelector(".rte");
+    const rte = (btn.closest(".f") || btn.closest(".bk-b")).querySelector(".rte");
     rte.focus();
     if (d.cmd === "createLink") { const u = window.prompt ? window.prompt("Endereço do link (https://…)") : ""; if (u) document.execCommand("createLink", false, u); }
     else document.execCommand(d.cmd, false, null);
