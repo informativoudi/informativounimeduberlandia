@@ -177,6 +177,12 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .pv-nm{display:grid;grid-template-columns:1fr 1fr;gap:5px}.pv-nm div{padding:8px;border-radius:8px 8px 0 8px;background:#EEF6F0}.pv-nm b{display:block;font-size:18px;color:#00995D;line-height:1.1}.pv-nm span{font-size:11px}
 .pv-imt{display:grid;grid-template-columns:2fr 3fr;gap:8px;align-items:start}.pv-imt.dir{grid-template-columns:3fr 2fr}.pv-imt.dir .pv-f{order:2}
 .pv-dv{border:0;height:1px;background:#E8E1D6;margin:0}
+.pv-g.ls{grid-template-columns:1fr}.pv-g.ls .pv-f{aspect-ratio:16/10}
+.pv-ar{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #dfe8e2;border-radius:9px 9px 0 9px;background:#fff}
+.pv-ar .ex{display:grid;place-items:center;width:30px;height:36px;border-radius:5px 5px 0 5px;background:#EEF6F0;color:#00995D;font-size:9px;font-weight:800}
+.pv-ar b{flex:1;min-width:0;font-size:12px;color:#004E4C;line-height:1.3}.pv-ar small{display:block;font-weight:500;font-size:10.5px;color:#6b766f}
+.pv-ar i{font-style:normal;padding:5px 9px;border-radius:100px;background:#00995D;color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
+.mi-lista{background:linear-gradient(currentColor,currentColor) 0 0/20px 6px no-repeat,linear-gradient(currentColor,currentColor) 0 8px/20px 6px no-repeat;opacity:.8}
 @media(max-width:600px){.g-num{grid-template-columns:90px minmax(0,1fr) 34px}.g3c{grid-template-columns:1fr 1fr}}
 .addb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;border:2px dashed light-dark(#cfe2d7,#2f5546);border-radius:10px}
 .addb span{font-size:13px;color:var(--mut);margin-right:2px}
@@ -429,6 +435,16 @@ function montarPauta(bruta, i) {
       if (!fotoAvisada) { B.push({ t: "fotos", u: ["", "", "", ""] }); fotoAvisada = true; }
       if (el.querySelector("img") || texto.length < 80) continue;
     }
+    const mDoc = texto.length < 160 && texto.match(/^(?:\[([^\]]+)\]\s*)?(.*?\.(pdf|pptx?|docx?|xlsx?|zip))\s*$/i);
+    if (mDoc && !el.querySelector("a[href]")) {
+      fecharChecks();
+      const nArq = B.filter((b) => b.t === "arquivo").length + 1;
+      if (nArq <= 2) {
+        B.push({ t: "arquivo", n: String(nArq), x: (mDoc[1] || "").trim() });
+        p.avisos.push(`Arquivo citado no Word ("${mDoc[2].trim()}"): envie no Framer, em Arquivo ${nArq} da pauta.`);
+      } else p.avisos.push(`Mais de 2 arquivos na pauta: "${mDoc[2].trim()}" ficou de fora (máximo 2).`);
+      continue;
+    }
     const ancoras = [...el.querySelectorAll("a[href]")];
     const urlsSoltas = el.tagName === "P" ? (texto.match(URL_RE) || []) : [];
     const todosLinks = [...ancoras.map((a) => ({ t: a.textContent.trim(), l: a.getAttribute("href") })), ...urlsSoltas.map((u) => ({ t: "", l: u }))].filter((x, k, arr) => arr.findIndex((y) => y.l.replace(/\/$/, "") === x.l.replace(/\/$/, "")) === k);
@@ -492,9 +508,9 @@ function montarPauta(bruta, i) {
 // ---------- montador ----------
 const COR_HEX = { Verde: ["#EEF6F0", "#00995D", "#00573A"], Lima: ["#F3F8E1", "#9FBE3A", "#3E5410"], Laranja: ["#FFF3E7", "#F47920", "#8A3D05"], Azul: ["#EAF4F7", "#2F7D9A", "#1C5366"] };
 const FORMATOS = ["", "Presencial", "Online", "Híbrido"];
-const TIPOS = { texto: "Texto", intertitulo: "Intertítulo", destaque: "Destaque", botoes: "Botões", fotos: "Fotos", video: "Vídeo", agenda: "Agenda", sanfona: "Sanfona", citacao: "Citação", numeros: "Números", imagemtexto: "Imagem + texto", divisor: "Linha" };
-const ICONES = { texto: "¶", intertitulo: "H", destaque: "▍", botoes: "↗", fotos: "▦", video: "▶", agenda: "📅", sanfona: "▾", citacao: "❝", numeros: "#", imagemtexto: "◧", divisor: "—" };
-const DICAS = { sanfona: "Perguntas e respostas, regras, passo a passo: cada item tem um título que abre o texto.", citacao: "Fala de alguém, com nome e cargo.", numeros: "Até 4 números grandes com legenda (ex.: 89,36% · votos favoráveis).", imagemtexto: "Uma foto ao lado do texto (no celular fica em cima).", intertitulo: "Subtítulo para dividir uma pauta longa.", divisor: "Uma linha fina para separar partes da pauta." };
+const TIPOS = { texto: "Texto", intertitulo: "Intertítulo", destaque: "Destaque", botoes: "Botões", fotos: "Fotos", video: "Vídeo", agenda: "Agenda", sanfona: "Sanfona", citacao: "Citação", numeros: "Números", imagemtexto: "Imagem + texto", arquivo: "Arquivo", divisor: "Linha" };
+const ICONES = { texto: "¶", intertitulo: "H", destaque: "▍", botoes: "↗", fotos: "▦", video: "▶", agenda: "📅", sanfona: "▾", citacao: "❝", numeros: "#", imagemtexto: "◧", arquivo: "⤓", divisor: "—" };
+const DICAS = { sanfona: "Perguntas e respostas, regras, passo a passo: cada item tem um título que abre o texto.", citacao: "Fala de alguém, com nome e cargo.", numeros: "Até 4 números grandes com legenda (ex.: 89,36% · votos favoráveis).", imagemtexto: "Uma foto ao lado do texto (no celular fica em cima).", intertitulo: "Subtítulo para dividir uma pauta longa.", divisor: "Uma linha fina para separar partes da pauta.", arquivo: "Botão para baixar um documento (PDF, apresentação, planilha). O arquivo é enviado no Framer, em Arquivo 1 ou Arquivo 2 da pauta." };
 let removida = null;
 
 function novoBloco(t) {
@@ -509,6 +525,7 @@ function novoBloco(t) {
   if (t === "numeros") return { t, it: [{ v: "", l: "" }, { v: "", l: "" }] };
   if (t === "imagemtexto") return { t, n: "1", u: "", lado: "esquerda", h: "" };
   if (t === "divisor") return { t };
+  if (t === "arquivo") return { t, n: "1", x: "" };
   return { t: "agenda", dia: "", mes: "", titulo: "", local: "", horario: "", formato: "" };
 }
 function novaPauta() { return { incluir: true, aberta: true, sessao: "", titulo: "", blocos: [novoBloco("texto")], avisos: [] }; }
@@ -550,7 +567,7 @@ function previaBloco(b, p) {
   if (b.t === "destaque") { const c = COR_HEX[b.c] || COR_HEX.Verde; return (b.x || "").trim() ? `<div class="pv-dq${b.h ? " h" : ""}" style="background:${c[0]};color:${c[2]};box-shadow:inset 4px 0 0 ${c[1]}">${b.h || esc(b.x)}</div>` : ""; }
   if (b.t === "botoes") { const bs = b.b.filter((x) => x[0] && x[1]); return bs.length ? `<div class="pv-b">${bs.map((x, k) => `<span class="${k ? "b2" : "b1"}">${esc(x[0])} ↗</span>`).join("")}</div>` : ""; }
   if (b.t === "fotos" && b.modo === "carrossel") { const f = b.u.filter(Boolean); return `<div class="pv-cr"><div class="pv-f">${f[0] && /^https?:/.test(f[0]) ? `<img src="${esc(f[0])}" alt="" onerror="this.remove()">` : ""}<span>${f.length ? "carrossel · " + f.length + " fotos" : "carrossel · fotos do CMS"}</span></div><i>‹</i><i>›</i><div class="pv-dots"><b></b><b></b><b></b></div></div>`; }
-  if (b.t === "fotos") { const f = b.u.filter(Boolean); const n = f.length || 1; return `<div class="pv-g n${Math.min(n, 4)}">${(f.length ? f : [""]).map((u) => `<div class="pv-f">${/^https?:/.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${f.length ? "foto" : "fotos enviadas no CMS"}</span></div>`).join("")}</div>`; }
+  if (b.t === "fotos") { const f = b.u.filter(Boolean); const n = f.length || 1; return `<div class="pv-g ${b.modo === "lista" ? "ls" : "n" + Math.min(n, 4)}">${(f.length ? f : [""]).map((u) => `<div class="pv-f">${/^https?:/.test(u) ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span>${f.length ? "foto" : "fotos enviadas no CMS"}</span></div>`).join("")}</div>`; }
   if (b.t === "video") { const v = b.u.filter((x) => ytId(x)); return v.map(() => `<div class="pv-v">▶ vídeo do YouTube</div>`).join(""); }
   if (b.t === "agenda") return b.dia || b.titulo ? `<div class="pv-a"><div class="pv-ad"><b>${esc(b.dia)}</b>${esc(b.mes)}</div><div><small>Agenda &amp; eventos</small><b>${esc(b.titulo || p.titulo)}</b><span>${esc([b.local, b.horario].filter(Boolean).join(" · "))}</span>${b.formato ? `<em>${esc(b.formato)}</em>` : ""}</div></div>` : "";
   return "";
@@ -562,6 +579,7 @@ function previaExtra(b, p) {
   if (b.t === "numeros") { const its = b.it.filter((x) => x.v); return its.length ? `<div class="pv-nm">${its.map((x) => `<div><b>${esc(x.v)}</b><span>${esc(x.l)}</span></div>`).join("")}</div>` : ""; }
   if (b.t === "imagemtexto") { const img = b.n === "link" && /^https?:/.test(b.u) ? `<img src="${esc(b.u)}" alt="" onerror="this.remove()">` : ""; return `<div class="pv-imt ${b.lado === "direita" ? "dir" : ""}"><div class="pv-f">${img}<span>${b.n === "link" ? "foto" : "Image " + esc(b.n)}</span></div><div class="pv-c">${b.h}</div></div>`; }
   if (b.t === "divisor") return `<hr class="pv-dv">`;
+  if (b.t === "arquivo") return `<div class="pv-ar"><span class="ex">DOC</span><b>${esc(b.x || "Baixar documento")}<small>Arquivo ${esc(b.n || "1")} · enviado no Framer</small></b><i>⤓ Baixar</i></div>`;
   return "";
 }
 function previa(p) {
@@ -602,7 +620,7 @@ function editorBloco(i, j, b, total) {
     <div class="g2">${inp(i, j, "b.0.0", "Botão 1 (verde) texto", b.b[0][0], "text", "Ex.: Acesse a ata")}${inp(i, j, "b.0.1", "Botão 1 link", b.b[0][1], "url", "https://")}</div>
     <div class="g2">${inp(i, j, "b.1.0", "Botão 2 (lima) texto", b.b[1][0], "text", "opcional")}${inp(i, j, "b.1.1", "Botão 2 link", b.b[1][1], "url", "https://")}</div>`;
   if (b.t === "fotos") corpo = `
-    <div class="modos" role="radiogroup" aria-label="Visualização">${["mosaico", "carrossel"].map((m) => `<button type="button" class="modo ${(b.modo || "mosaico") === m ? "on" : ""}" data-i="${i}" data-b="${j}" data-modo="${m}" aria-pressed="${(b.modo || "mosaico") === m}"><span class="mi mi-${m}" aria-hidden="true"></span>${m === "mosaico" ? "Mosaico" : "Carrossel"}</button>`).join("")}</div>
+    <div class="modos" role="radiogroup" aria-label="Visualização">${["mosaico", "carrossel", "lista"].map((m) => `<button type="button" class="modo ${(b.modo || "mosaico") === m ? "on" : ""}" data-i="${i}" data-b="${j}" data-modo="${m}" aria-pressed="${(b.modo || "mosaico") === m}"><span class="mi mi-${m}" aria-hidden="true"></span>${{ mosaico: "Mosaico", carrossel: "Carrossel", lista: "Uma abaixo da outra" }[m]}</button>`).join("")}</div>
     <p class="dica">Links de foto (até 4). Deixe vazio para usar as fotos enviadas no CMS (Image 1–4).</p>
     <div class="g2">${inp(i, j, "u.0", "Foto 1", b.u[0], "url", "https://")}${inp(i, j, "u.1", "Foto 2", b.u[1], "url", "opcional")}</div>
     <div class="g2">${inp(i, j, "u.2", "Foto 3", b.u[2], "url", "opcional")}${inp(i, j, "u.3", "Foto 4", b.u[3], "url", "opcional")}</div>`;
@@ -624,6 +642,7 @@ function editorBloco(i, j, b, total) {
     <div class="g3c">${sel(i, j, "n", "Foto", b.n, ["1", "2", "3", "4", "link"], "")}${b.n === "link" ? inp(i, j, "u", "Link da foto", b.u, "url", "https://") : `<p class="dica">Usa a foto enviada no CMS em <b>Image ${esc(b.n)}</b>.</p>`}${sel(i, j, "lado", "Foto do lado", b.lado, ["esquerda", "direita"])}</div>
     <div class="f"><span>Texto ao lado da foto</span>${barraRte()}<div class="rte" contenteditable="true" data-i="${i}" data-b="${j}" data-rte="1">${b.h}</div></div>`;
   if (b.t === "divisor") corpo = `<p class="dica">Linha fina separando as partes da pauta.</p>`;
+  if (b.t === "arquivo") corpo = `<div class="g2">${sel(i, j, "n", "Arquivo do CMS", b.n, ["1", "2"])}${inp(i, j, "x", "Texto do botão", b.x, "text", "Ex.: Baixe a apresentação")}</div><p class="dica">No Framer, envie o arquivo na pauta em <b>Arquivo ${esc(b.n || "1")}</b>.</p>`;
   if (b.t === "agenda") corpo = `
     <div class="g4">${inp(i, j, "dia", "Dia", b.dia, "text", "18", "sm")}${sel(i, j, "mes", "Mês", b.mes, ["", ...MES3], "sm")}${inp(i, j, "horario", "Horário", b.horario, "text", "19h")}${sel(i, j, "formato", "Formato", b.formato, FORMATOS)}</div>
     <div class="g2">${inp(i, j, "titulo", "Título do evento", b.titulo, "text", "se vazio, usa o título da pauta")}${inp(i, j, "local", "Local", b.local, "text", "Ex.: Auditório da Sede")}</div>`;
@@ -712,6 +731,7 @@ function blocosFinais(p) {
     if (b.t === "numeros") { const its = b.it.filter((x) => x.v.trim()).map((x) => ({ v: x.v.trim(), l: x.l.trim() })); return its.length ? { t: "numeros", it: its } : null; }
     if (b.t === "imagemtexto") return { t: "imagemtexto", n: b.n === "link" ? "" : b.n, u: b.n === "link" ? b.u : "", lado: b.lado, h: b.h };
     if (b.t === "divisor") return { t: "divisor" };
+    if (b.t === "arquivo") return { t: "arquivo", n: b.n || "1", x: (b.x || "").trim() };
     if (b.t === "agenda") return b.dia || b.titulo ? { t: "agenda", dia: b.dia, mes: b.mes, titulo: b.titulo || p.titulo, local: b.local, horario: b.horario, formato: b.formato } : null;
     return null;
   }).filter(Boolean);
@@ -946,7 +966,7 @@ function espBloco(b) {
     const u = b.u.filter(Boolean);
     const figs = u.length ? u.map((x) => `<figure><img src="${esc(x)}" alt="" loading="lazy"></figure>`) : [fotoVazia(1), fotoVazia(2)];
     if (b.modo === "carrossel" && figs.length > 1) return `<div class="bl cr" data-cr><div class="cr-t">${figs.join("")}</div><span class="cr-n">1/${figs.length}</span><button type="button" class="cr-b p" aria-label="Anterior" disabled>‹</button><button type="button" class="cr-b n" aria-label="Próxima">›</button><div class="cr-d">${figs.map((_, i) => `<button type="button" class="${i ? "" : "on"}" aria-label="Foto ${i + 1}"></button>`).join("")}</div></div>`;
-    return `<div class="bl gl n${Math.min(figs.length, 4)}">${figs.slice(0, 4).join("")}</div>`;
+    return `<div class="bl gl ${b.modo === "lista" ? "ls" : "n" + Math.min(figs.length, 4)}">${figs.slice(0, 4).join("")}</div>`;
   }
   if (b.t === "video") return `<div class="bl vd">${b.u.map((x) => { const id = ytId(x); return id ? `<div><iframe src="https://www.youtube.com/embed/${id}?rel=0" title="Vídeo" allowfullscreen loading="lazy"></iframe></div>` : ""; }).join("")}</div>`;
   if (b.t === "agenda") return `<div class="bl ag"><div class="ag-l">Agenda &amp; eventos</div><div class="ag-c">${b.dia ? `<div class="ag-d"><div class="d">${esc(b.dia)}</div><div class="m">${esc(b.mes)}</div></div>` : ""}<div class="ag-x">${b.formato ? `<div class="ag-f">${esc(b.formato)}</div>` : ""}<div class="ag-t">${esc(b.titulo)}</div><div class="ag-i">${b.local ? `<div>${SVG_PIN}<span>Local: ${esc(b.local)}</span></div>` : ""}${b.horario ? `<div>${SVG_REL}<span>Horário: ${esc(b.horario)}</span></div>` : ""}</div></div></div></div>`;
@@ -955,6 +975,7 @@ function espBloco(b) {
   if (b.t === "numeros") return `<div class="bl nm">${b.it.map((x) => `<div><strong>${esc(x.v)}</strong>${x.l ? `<span>${esc(x.l)}</span>` : ""}</div>`).join("")}</div>`;
   if (b.t === "imagemtexto") return `<div class="bl imt${b.lado === "direita" ? " dir" : ""}">${b.u ? `<figure><img src="${esc(b.u)}" alt="" loading="lazy"></figure>` : fotoVazia(b.n)}${b.h ? `<div class="tx">${L(b.h)}</div>` : ""}</div>`;
   if (b.t === "divisor") return `<hr class="bl dv">`;
+  if (b.t === "arquivo") return `<div class="bl ar"><span class="ex">DOC</span><span class="an">${esc(b.x || "Baixar documento")}<small>Arquivo ${esc(b.n || "1")} · enviado no Framer</small></span><span class="dl">⤓ Baixar</span></div>`;
   return "";
 }
 function espHTML(d) {
@@ -983,6 +1004,11 @@ async function abrirEspelho() {
   document.body.classList.add("modo-esp");
   const st = document.createElement("style");
   st.textContent = ESP_CSS_CB + ESP_CSS_PB + `
+  .inf-pb .gl.ls{display:flex;flex-direction:column;gap:14px}.inf-pb .gl.ls img{aspect-ratio:auto;height:auto}
+  .inf-pb .ar{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;border:1px solid #dfe8e2;border-radius:14px 14px 0 14px;background:#fff}
+  .inf-pb .ar .ex{flex-shrink:0;display:grid;place-items:center;width:48px;height:56px;border-radius:8px 8px 0 8px;background:#EEF6F0;color:#00995D;font-size:11px;font-weight:800}
+  .inf-pb .ar .an{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.3;color:#004E4C}.inf-pb .ar .an small{display:block;font-weight:500;font-size:12.5px;color:#6b766f;margin-top:2px}
+  .inf-pb .ar .dl{flex-shrink:0;padding:9px 14px;border-radius:100px;background:#00995D;color:#fff;font-size:13.5px;font-weight:700}
   body.modo-esp{background:#ECE3D9}
   body.modo-esp>header.top,body.modo-esp>main:not(.esp-main),body.modo-esp>.toast{display:none!important}
   .esp-bar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;padding:10px 16px;background:#FFF3E7;color:#8A3D05;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #f3d3b4;text-align:center}
