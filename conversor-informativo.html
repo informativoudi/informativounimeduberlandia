@@ -380,16 +380,16 @@ const EVENTO = /(acontece|acontecer[áa]|ser[áa] realizad|realiza[çc][ãa]o|pa
 function detectarAgenda(texto, titulo, edIso) {
   const t = texto.replace(/\u00a0/g, " ");
   if (!EVENTO.test(t + " " + titulo)) return null;
-  let dia, mes, ano;
+  let dia, mes, ano, trecho = "";
   // prazo ("até 30/12") e período ("de 04/12 a 06/01") não são evento
   const prazo = (idx) => /(at[ée]|prazo|vence|de|a partir de|entre)\s*(o\s+)?(dia\s+)?$/i.test(t.slice(Math.max(0, idx - 18), idx));
   let m;
   for (const x of t.matchAll(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/g)) {
-    if (+x[2] >= 1 && +x[2] <= 12 && +x[1] >= 1 && +x[1] <= 31 && !prazo(x.index)) { m = x; dia = +x[1]; mes = +x[2]; ano = x[3] ? +(x[3].length === 2 ? "20" + x[3] : x[3]) : null; break; }
+    if (+x[2] >= 1 && +x[2] <= 12 && +x[1] >= 1 && +x[1] <= 31 && !prazo(x.index)) { m = x; trecho = x[0]; dia = +x[1]; mes = +x[2]; ano = x[3] ? +(x[3].length === 2 ? "20" + x[3] : x[3]) : null; break; }
   }
   if (!dia) {
     for (const x of t.matchAll(/\b(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/gi)) {
-      if (!prazo(x.index)) { dia = +x[1]; mes = MES_N[x[2].toLowerCase()]; ano = x[3] ? +x[3] : null; break; }
+      if (!prazo(x.index)) { trecho = x[0]; dia = +x[1]; mes = MES_N[x[2].toLowerCase()]; ano = x[3] ? +x[3] : null; break; }
     }
   }
   if (!dia || !mes) return null;
@@ -415,7 +415,7 @@ function detectarAgenda(texto, titulo, edIso) {
   else if (/\b(online|on-line|virtual|teams|zoom|youtube|transmiss[ãa]o|ao vivo)\b/i.test(t)) formato = "Online";
   else if (local || /presencial/i.test(t)) formato = "Presencial";
   if (!local && formato === "Online") { const p = t.match(/\b(Microsoft Teams|Teams|Zoom|YouTube|Google Meet)\b/i); if (p) local = p[1]; }
-  return { dia: String(dia).padStart(2, "0"), mes: MES3[mes - 1], titulo: titulo.replace(/\s+/g, " ").trim(), local, horario, formato };
+  return { dia: String(dia).padStart(2, "0"), mes: MES3[mes - 1], titulo: titulo.replace(/\s+/g, " ").trim(), local, horario, formato, trecho };
 }
 
 function montarPauta(bruta, i) {
@@ -499,7 +499,33 @@ function montarPauta(bruta, i) {
   const edIso = ($("#data") && $("#data").value) || "";
   const textoTodo = bruta.blocos.map((el) => el.textContent).join("\n");
   const ag = detectarAgenda(textoTodo, p.titulo, edIso);
-  if (ag) { B.push({ t: "agenda", ...ag }); p.avisos.push("Agenda preenchida automaticamente a partir do texto: confira data, horário e local."); }
+  if (ag) {
+    const { trecho, ...dados } = ag;
+    const card = { t: "agenda", ...dados };
+    // coloca o cartão no lugar da frase do evento (e tira a frase, que já está no cartão)
+    let posto = false;
+    if (trecho) {
+      for (let k = 0; k < B.length && !posto; k++) {
+        const b = B[k];
+        if (b.t !== "texto" || !b.h.includes(trecho)) continue;
+        const partes = b.h.split(/(?<=<\/p>)/);
+        const iP = partes.findIndex((x) => x.includes(trecho));
+        if (iP < 0) continue;
+        const so = partes[iP].replace(/<[^>]+>/g, "").trim();
+        const antes = partes.slice(0, iP).join(""), depois = partes.slice(iP + 1).join("");
+        const manter = so.length > 240 ? partes[iP] : "";
+        const novos = [];
+        if (antes.replace(/<[^>]+>/g, "").trim()) novos.push({ t: "texto", h: antes });
+        if (manter) novos.push({ t: "texto", h: manter });
+        novos.push(card);
+        if (depois.replace(/<[^>]+>/g, "").trim()) novos.push({ t: "texto", h: depois });
+        B.splice(k, 1, ...novos);
+        posto = true;
+      }
+    }
+    if (!posto) B.push(card);
+    p.avisos.push("Agenda preenchida automaticamente a partir do texto: confira data, horário e local.");
+  }
   if (!B.length) B.push({ t: "texto", h: "" });
   p.avisos = [...new Set(p.avisos)];
   return p;
