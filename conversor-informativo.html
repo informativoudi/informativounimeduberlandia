@@ -924,7 +924,7 @@ async function reabrirLink(v) {
   const st = $("#status");
   try {
     let d;
-    const m = v.match(/#e=([A-Za-z0-9_-]+)/), mf = v.match(/#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8})/);
+    const m = v.match(/#e=([A-Za-z0-9_-]+)/), mf = v.match(/#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8}|informativo-\d{2}-\d{2}-\d{2})/) || v.match(/\/(informativo-\d{2}-\d{2}-\d{2})\/?$/);
     if (m) d = JSON.parse(await descomprimir(m[1]));
     else if (mf) { const r = await fetch(new URL("espelhos/" + mf[1] + ".json", ESPELHO_BASE), { cache: "no-store" }); if (!r.ok) throw new Error("sem"); d = JSON.parse(await descomprimir((await r.json()).z)); }
     else throw new Error("link");
@@ -1207,7 +1207,7 @@ function ligarCarrosseis(raiz) {
 }
 async function abrirEspelho() {
   const m = location.hash.match(/^#e=(.+)$/);
-  const mf = location.hash.match(/^#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8})$/);
+  const mf = location.hash.match(/^#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8}|informativo-\d{2}-\d{2}-\d{2})$/);
   if (!m && !mf) return false;
   document.body.classList.add("modo-esp");
   const st = document.createElement("style");
@@ -1265,16 +1265,15 @@ async function gerarLinkEspelho() {
 $("#gerarEsp").addEventListener("click", gerarLinkEspelho);
 function idEspelhoFixo() {
   const ed = dataEdicao();
-  const iso = ed ? ed.iso : "";
-  if (!iso) return "";
-  let mapa = {};
-  try { mapa = JSON.parse(localStorage.getItem("conv-esp-ids") || "{}"); } catch (_) {}
-  if (!mapa[iso]) {
-    const a = new Uint8Array(8); crypto.getRandomValues(a);
-    mapa[iso] = [...a].map((x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
-    try { localStorage.setItem("conv-esp-ids", JSON.stringify(mapa)); } catch (_) {}
-  }
-  return `espelho-${iso}-${mapa[iso]}`;
+  if (!ed) return "";
+  const [y, m, d] = ed.iso.split("-");
+  return `informativo-${d}-${m}-${y.slice(2)}`;
+}
+const PASTA_BASE = ESPELHO_BASE.replace(/[^/]+$/, "");
+const linkCurto = (id) => PASTA_BASE + id + "/";
+function paginaAtalho(id) {
+  const [, d, m, a] = id.split("-");
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Espelho · Informativo ${d}/${m}/20${a}</title><meta http-equiv="refresh" content="0;url=../conversor-informativo.html#f=${id}"><script>location.replace("../conversor-informativo.html#f=${id}")<\/script></head><body><p><a href="../conversor-informativo.html#f=${id}">Abrir o espelho do Informativo ${d}/${m}</a></p></body></html>`;
 }
 async function baixarEspelhoFixo() {
   const d = dadosEspelho();
@@ -1299,13 +1298,10 @@ function ghEstado() {
   $("#ghConectar").hidden = tem;
   $("#ghConectado").hidden = !tem;
   $("#espMais").hidden = !tem;
-  // se esta edição já tem espelho, mostra o link de sempre
-  let mapa = {};
-  try { mapa = JSON.parse(localStorage.getItem("conv-esp-ids") || "{}"); } catch (_) {}
-  const ed = dataEdicao();
-  if (tem && ed && mapa[ed.iso]) {
-    $("#linkFixo").value = ESPELHO_BASE + "#f=espelho-" + ed.iso + "-" + mapa[ed.iso];
-    if ($("#fixoOut").hidden) { $("#fixoInfo").textContent = "Link desta edição (é sempre o mesmo):"; $("#fixoOut").hidden = false; }
+  const id = idEspelhoFixo();
+  if (tem && id) {
+    $("#linkFixo").value = linkCurto(id);
+    if ($("#fixoOut").hidden) { $("#fixoInfo").textContent = "Link desta edição (depois de clicar em Atualizar espelho ao menos uma vez):"; $("#fixoOut").hidden = false; }
   }
 }
 async function ghApi(caminho, opcoes = {}) {
@@ -1339,6 +1335,12 @@ async function enviarEspelho() {
   try {
     const caminho = `espelhos/${id}.json`;
     const json = JSON.stringify({ v: 1, gerado: new Date().toISOString(), z: await comprimir(JSON.stringify(d)) });
+    // página curta: .../informativo-DD-MM-AA/ (só cria uma vez)
+    const atalho = `${id}/index.html`;
+    if (!(await ghShaDe(atalho))) {
+      const ra = await ghApi(atalho, { method: "PUT", body: JSON.stringify({ message: `Link do espelho ${id}`, content: btoa(unescape(encodeURIComponent(paginaAtalho(id)))), branch: "main" }) });
+      if (!ra.ok && ra.status !== 422) throw ra;
+    }
     let sha, r;
     for (let tent = 0; tent < 3; tent++) {
       sha = await ghShaDe(caminho);
@@ -1347,7 +1349,7 @@ async function enviarEspelho() {
       await new Promise((ok) => setTimeout(ok, 1200));
     }
     if (!r.ok) throw r;
-    $("#linkFixo").value = ESPELHO_BASE + "#f=" + id;
+    $("#linkFixo").value = linkCurto(id);
     const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     $("#fixoInfo").innerHTML = `${sha ? "Espelho atualizado" : "Espelho enviado"} às ${hora}. O link é sempre o mesmo: quem abrir vê esta versão em alguns minutos.`;
     bt.textContent = "Enviado ✓";
@@ -1371,6 +1373,8 @@ async function apagarEspelho() {
     if (!sha) { $("#fixoInfo").textContent = "Não há espelho desta edição no GitHub."; return; }
     const r = await ghApi(caminho, { method: "DELETE", body: JSON.stringify({ message: `Remove espelho ${id}`, sha, branch: "main" }) });
     if (!r.ok) throw r;
+    const shaA = await ghShaDe(`${id}/index.html`);
+    if (shaA) await ghApi(`${id}/index.html`, { method: "DELETE", body: JSON.stringify({ message: `Remove link ${id}`, sha: shaA, branch: "main" }) });
     $("#fixoInfo").textContent = "Espelho apagado do GitHub.";
   } catch (e) { $("#fixoInfo").textContent = ghErro(e); }
 }
