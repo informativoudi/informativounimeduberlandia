@@ -382,7 +382,7 @@ function detectarAgenda(texto, titulo, edIso) {
   if (!EVENTO.test(t + " " + titulo)) return null;
   let dia, mes, ano, trecho = "";
   // prazo ("até 30/12") e período ("de 04/12 a 06/01") não são evento
-  const prazo = (idx) => /(at[ée]|prazo|vence|de|a partir de|entre)\s*(o\s+)?(dia\s+)?$/i.test(t.slice(Math.max(0, idx - 18), idx));
+  const prazo = (idx) => /(at[ée]|prazo|vence|de|a partir de|entre|in[íi]cio em|desde|vig[êe]ncia|em vigor)\s*(o\s+)?(dia\s+)?$/i.test(t.slice(Math.max(0, idx - 18), idx));
   let m;
   for (const x of t.matchAll(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/g)) {
     if (+x[2] >= 1 && +x[2] <= 12 && +x[1] >= 1 && +x[1] <= 31 && !prazo(x.index)) { m = x; trecho = x[0]; dia = +x[1]; mes = +x[2]; ano = x[3] ? +(x[3].length === 2 ? "20" + x[3] : x[3]) : null; break; }
@@ -445,7 +445,34 @@ function montarPauta(bruta, i) {
       } else p.avisos.push(`Mais de 2 arquivos na pauta: "${mDoc[2].trim()}" ficou de fora (máximo 2).`);
       continue;
     }
+    if (el.tagName === "TABLE") {
+      fecharChecks();
+      // cada célula da tabela vira uma caixa de destaque
+      for (const td of el.querySelectorAll("td,th")) {
+        const tt = td.textContent.replace(/ /g, " ").trim();
+        if (!tt) continue;
+        const h = [...td.childNodes].map((n) => (n.nodeType === 1 ? limparHtml(n) : esc(n.textContent))).join("").trim();
+        B.push({ t: "destaque", h, x: tt, c: "Verde" });
+      }
+      p.avisos.push("Tabela do Word virou caixas de destaque: confira o texto e as cores.");
+      continue;
+    }
+    const mInter = el.tagName === "P" && texto.match(/^\((?:interl[úu]dio|intert[íi]tulo)\)\s*(.+)$/i);
+    if (mInter) { fecharChecks(); B.push({ t: "intertitulo", x: mInter[1].trim().replace(/:$/, "") }); continue; }
     const ancoras = [...el.querySelectorAll("a[href]")];
+    if (ancoras.some((a) => /safelinks|atp-safelinks/i.test(a.getAttribute("href") || ""))) p.avisos.push("Há um link quebrado (proteção do Teams/Outlook). Copie o endereço original do link e corrija no bloco.");
+    const docSp = ancoras.find((a) => /sharepoint\.com/i.test(a.getAttribute("href") || "") && /\.(pdf|pptx?|docx?|xlsx?)(?:&|$)/i.test(decodeURIComponent(a.getAttribute("href") || "")));
+    if (el.tagName === "P" && docSp) {
+      fecharChecks();
+      const nArq = B.filter((b) => b.t === "arquivo").length + 1;
+      const partesP = el.innerHTML.split(/<br\s*\/?>\s*<br\s*\/?>/i);
+      const antes = (partesP[0] || "").replace(/<[^>]+>/g, "").replace(/\(?\s*arquivo\s*\)?/i, "").replace(/^\s*clique aqui (para|e)\s*/i, "").replace(/[:.(\s]+$/, "").trim();
+      const rot = antes ? antes.charAt(0).toUpperCase() + antes.slice(1) : "Baixar documento";
+      if (nArq <= 2) { B.push({ t: "arquivo", n: String(nArq), x: rot }); p.avisos.push(`O documento está no SharePoint (privado): baixe o arquivo e envie no Framer, em Arquivo ${nArq} da pauta.`); }
+      const resto = partesP.slice(1).join("<br>");
+      if (resto.replace(/<[^>]+>/g, "").trim()) { const d = document.createElement("p"); d.innerHTML = resto; addTexto(limparHtml(d)); }
+      continue;
+    }
     const urlsSoltas = el.tagName === "P" ? (texto.match(URL_RE) || []) : [];
     const todosLinks = [...ancoras.map((a) => ({ t: a.textContent.trim(), l: a.getAttribute("href") })), ...urlsSoltas.map((u) => ({ t: "", l: u }))].filter((x, k, arr) => arr.findIndex((y) => y.l.replace(/\/$/, "") === x.l.replace(/\/$/, "")) === k);
     const yt = todosLinks.filter((x) => ytId(x.l));
@@ -459,13 +486,26 @@ function montarPauta(bruta, i) {
     if (el.tagName === "P" && todosLinks.length) {
       const semUrl = texto.replace(URL_RE, "").replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, "").trim();
       const soLink = ancoras.length === 1 && ancoras[0].textContent.trim() === texto && !/^https?:/.test(texto);
+      const ultimaA = ancoras[ancoras.length - 1];
+      const fimLink = !!ultimaA && /^(link|aqui|neste link|nesse link)$/i.test(ultimaA.textContent.trim()) && texto.endsWith(ultimaA.textContent.trim()) && texto.length <= 120;
+      const cliqueAqui = /^clique aqui/i.test(semUrl) && semUrl.length <= 150;
+      if (fimLink || cliqueAqui) {
+        fecharChecks();
+        let t = fimLink ? texto.slice(0, texto.length - ultimaA.textContent.trim().length).replace(/\s*(neste|nesse|no)?\s*$/i, "") : semUrl.replace(/^clique aqui (para|e)\s*/i, "");
+        t = t.replace(/[!:.\s]+$/, "").trim(); t = t.charAt(0).toUpperCase() + t.slice(1);
+        const l = fimLink ? ultimaA.getAttribute("href") : todosLinks[0].l;
+        const u = ultimo();
+        if (u && u.t === "botoes" && !u.b[1][0]) u.b[1] = [t, l]; else B.push({ t: "botoes", b: [[t, l], ["", ""]] });
+        qtBotoes++;
+        continue;
+      }
       if (semUrl.length <= 70 && (soLink || BTN_WORDS.test(semUrl) || semUrl === semUrl.toUpperCase())) {
         fecharChecks();
         const l = todosLinks[0].l;
         let t = (todosLinks[0].t && !/^https?:/.test(todosLinks[0].t) ? todosLinks[0].t : semUrl) || "Saiba mais";
         t = t.replace(/[!:.\s]+$/, "");
         if (t === t.toUpperCase()) t = t.charAt(0) + t.slice(1).toLowerCase();
-        t = t.replace(/\s+aqui$/i, "");
+        t = t.replace(/\s+(aqui|(neste|nesse|no) link)$/i, "");
         const u = ultimo();
         if (u && u.t === "botoes" && !u.b[1][0]) u.b[1] = [t, l];
         else B.push({ t: "botoes", b: [[t, l], ["", ""]] });
@@ -495,6 +535,12 @@ function montarPauta(bruta, i) {
     addTexto(limparHtml(el));
   }
   fecharChecks();
+  for (let k = 0; k < B.length; k++) {
+    const b = B[k], prox = B[k + 1];
+    if (b.t === "sanfona" && b.it.length === 1 && prox && prox.t === "texto") {
+      B.splice(k, 2, { t: "intertitulo", x: b.it[0].q }, { t: "texto", h: (b.it[0].h || "") + prox.h });
+    }
+  }
   if (!p.titulo) p.avisos.push("Não achei o título: preencha abaixo.");
   const edIso = ($("#data") && $("#data").value) || "";
   const textoTodo = bruta.blocos.map((el) => el.textContent).join("\n");
