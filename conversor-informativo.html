@@ -51,10 +51,14 @@ main{max-width:980px;margin:0 auto;padding:22px max(4vw,14px) 60px;display:grid;
   <label class="zona" id="zona">
     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9 15l3-3 3 3"/></svg>
     <b>Arraste o arquivo aqui ou clique para escolher</b>
-    <small>Arquivo .docx do Word</small>
-    <input type="file" id="arquivo" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <small>Arquivo .docx do Word · ou o CSV das pautas para continuar uma edição</small>
+    <input type="file" id="arquivo" accept=".docx,.doc,.csv,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
   </label>
   <div class="alt"><span>ou</span><button type="button" class="btn sec" id="zero">Montar do zero, sem Word</button></div>
+  <details class="reabrir"><summary>Continuar uma edição já montada</summary>
+    <p class="dica">Arraste o <b>CSV das pautas</b> na área acima, ou cole aqui o <b>link do espelho</b>. O montador volta exatamente como estava.</p>
+    <div class="gh-row"><input type="text" id="reabrirLink" placeholder="Cole o link do espelho" aria-label="Link do espelho"><button type="button" class="btn" id="reabrirBt">Reabrir</button></div>
+  </details>
   <div class="rasc" id="rascunho" hidden></div>
   <p class="st" id="status" role="status"></p>
   <details class="regras"><summary>Como o Word precisa estar</summary>
@@ -152,6 +156,11 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .bk{border:1px solid var(--line);border-radius:10px;background:light-dark(#fbfcfb,#111d19)}
 .bk-h{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--line);font-size:13px}
 .bk-h b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--g)}
+.bk-tp{position:relative;display:inline-flex;align-items:center}
+.bk-tp select{appearance:none;-webkit-appearance:none;font:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g);background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2300995D' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 8px center;border:1px solid transparent;border-radius:8px;padding:5px 24px 5px 8px;cursor:pointer;max-width:200px}
+.bk-tp select:hover{border-color:var(--line);background-color:#fff}
+.bk-tp select:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bk-ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--soft);color:var(--g);font-size:13px}
 .bk-a{margin-left:auto;display:flex;gap:4px}
 .ic.sm{width:34px;height:34px;font-size:14px}
@@ -177,6 +186,10 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .pv-nm{display:grid;grid-template-columns:1fr 1fr;gap:5px}.pv-nm div{padding:8px;border-radius:8px 8px 0 8px;background:#EEF6F0}.pv-nm b{display:block;font-size:18px;color:#00995D;line-height:1.1}.pv-nm span{font-size:11px}
 .pv-imt{display:grid;grid-template-columns:2fr 3fr;gap:8px;align-items:start}.pv-imt.dir{grid-template-columns:3fr 2fr}.pv-imt.dir .pv-f{order:2}
 .pv-dv{border:0;height:1px;background:#E8E1D6;margin:0}
+.gh-row{display:flex;gap:8px}.gh-row input{flex:1;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.lnk{all:unset;color:var(--g);font-weight:700;text-decoration:underline;cursor:pointer}
+.reabrir{margin:12px 0 0;font-size:14px}.reabrir summary{cursor:pointer;color:var(--g);font-weight:700}.reabrir .dica{margin:8px 0}
+.esp-fixo{margin-top:18px;padding-top:16px;border-top:1px dashed #d6e2da}.esp-fixo h4{margin:0 0 4px;font-size:14px;color:var(--g)}
 .pv-g.ls{grid-template-columns:1fr}.pv-g.ls .pv-f{aspect-ratio:16/10}
 .pv-ar{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #dfe8e2;border-radius:9px 9px 0 9px;background:#fff}
 .pv-ar .ex{display:grid;place-items:center;width:30px;height:30px;border-radius:8px 8px 0 8px;background:#EEF6F0;color:#00995D}
@@ -239,6 +252,24 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
       <p class="st ok" id="espInfo"></p>
       <input type="text" id="linkEsp" readonly aria-label="Link do espelho">
       <div class="bts"><button type="button" class="btn" id="copiarEsp">Copiar link</button><button type="button" class="btn sec" id="abrirEsp">Abrir espelho</button></div>
+    </div>
+    <div class="esp-fixo">
+      <h4>Link fixo (atualizável)</h4>
+      <p class="dica">Mande <b>um link só</b> para quem valida. A cada correção, clique em <b>Atualizar espelho</b>: o link continua o mesmo.</p>
+      <div id="ghConectado" hidden>
+        <div class="bts"><button type="button" class="btn" id="ghEnviar">Atualizar espelho</button><button type="button" class="btn sec" id="ghApagar">Apagar espelho</button><button type="button" class="btn sec" id="ghSair">Desconectar</button></div>
+      </div>
+      <div id="ghConectar">
+        <p class="dica">Primeira vez neste computador: cole o token do GitHub (fica guardado só neste navegador).</p>
+        <div class="gh-row"><input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" aria-label="Token do GitHub"><button type="button" class="btn" id="ghSalvar">Conectar</button></div>
+        <p class="st" id="ghMsg" role="status"></p>
+      </div>
+      <p class="dica" style="margin-top:10px">Sem token? <button type="button" class="lnk" id="baixarFixo">Baixe o arquivo</button> e suba na pasta <b>espelhos</b> do GitHub.</p>
+      <div id="fixoOut" hidden>
+        <p class="st ok" id="fixoInfo"></p>
+        <input type="text" id="linkFixo" readonly aria-label="Link fixo do espelho">
+        <div class="bts"><button type="button" class="btn" id="copiarFixo">Copiar link fixo</button><button type="button" class="btn sec" id="abrirFixo">Abrir</button></div>
+      </div>
     </div>
   </div>
   <ol class="passos">
@@ -721,7 +752,7 @@ function editorBloco(i, j, b, total) {
   return `
   <div class="bk bk-${b.t}">
     <div class="bk-h">
-      <span class="bk-ic" aria-hidden="true">${ICONES[b.t]}</span><b>${TIPOS[b.t]}</b>
+      <span class="bk-ic" aria-hidden="true">${ICONES[b.t]}</span><label class="bk-tp"><span class="sr">Tipo do bloco</span><select data-btipo="${i}.${j}">${Object.keys(TIPOS).map((t) => `<option value="${t}" ${t === b.t ? "selected" : ""}>${TIPOS[t]}</option>`).join("")}</select></label>
       <span class="bk-a">
         <button type="button" class="ic sm" data-bup="${i}.${j}" ${j === 0 ? "disabled" : ""} aria-label="Subir bloco">↑</button>
         <button type="button" class="ic sm" data-bdown="${i}.${j}" ${j === total - 1 ? "disabled" : ""} aria-label="Descer bloco">↓</button>
@@ -841,10 +872,79 @@ function toast(msg, acao) {
 }
 
 // ---------- eventos ----------
+// ---- Reabrir uma edição já montada (CSV das pautas ou link do espelho) ----
+function paraEditor(b) {
+  const pad = (a, n, v) => { a = (a || []).slice(0, n); while (a.length < n) a.push(typeof v === "function" ? v() : v); return a; };
+  switch (b.t) {
+    case "texto": return { t: "texto", h: b.h || "" };
+    case "destaque": return { t: "destaque", h: b.h || "", x: b.x || "", c: b.c || "Verde" };
+    case "botoes": return { t: "botoes", b: pad((b.b || []).map((x) => [x[0] || "", x[1] || ""]), 2, () => ["", ""]) };
+    case "fotos": return { t: "fotos", modo: b.modo || "mosaico", u: pad(b.u, 4, "") };
+    case "video": return { t: "video", u: pad(b.u, 2, "") };
+    case "intertitulo": return { t: "intertitulo", x: b.x || "" };
+    case "sanfona": return { t: "sanfona", it: (b.it || []).map((x) => ({ q: x.q || "", h: x.h || "" })) };
+    case "citacao": return { t: "citacao", x: b.x || "", a: b.a || "", c: b.c || "" };
+    case "numeros": return { t: "numeros", it: (b.it || []).map((x) => ({ v: x.v || "", l: x.l || "" })) };
+    case "imagemtexto": return { t: "imagemtexto", n: b.u && !b.n ? "link" : b.n || "1", u: b.u || "", lado: b.lado || "esquerda", h: b.h || "" };
+    case "divisor": return { t: "divisor" };
+    case "arquivo": return { t: "arquivo", n: b.n || "1", x: b.x || "" };
+    case "agenda": return { t: "agenda", dia: b.dia || "", mes: b.mes || "", titulo: b.titulo || "", local: b.local || "", horario: b.horario || "", formato: b.formato || "" };
+  }
+  return null;
+}
+function lerCsv(txt) {
+  txt = txt.replace(/^\uFEFF/, "");
+  const linhas = []; let campo = "", linha = [], aspas = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (aspas) { if (ch === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += ch; }
+    else if (ch === '"') aspas = true;
+    else if (ch === ",") { linha.push(campo); campo = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; linha.push(campo); linhas.push(linha); linha = []; campo = ""; }
+    else campo += ch;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  const cab = linhas.shift() || [];
+  return linhas.filter((l) => l.some((x) => x.trim())).map((l) => Object.fromEntries(cab.map((h, k) => [h.trim(), l[k] || ""])));
+}
+function montarDeFinais(lista, iso) {
+  pautas = lista.map((x, k) => ({ incluir: true, aberta: k === 0, sessao: x.s || "", titulo: x.t || "", blocos: (x.b || []).map(paraEditor).filter(Boolean), avisos: [] }));
+  if (iso) $("#data").value = iso;
+  render();
+  $("#passo2").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function reabrirCsv(txt, nome) {
+  const st = $("#status");
+  try {
+    const rows = lerCsv(txt);
+    if (!rows.length || !("Blocos" in rows[0])) throw new Error("csv");
+    rows.sort((a, b) => (Number(a["Ordem"]) || 0) - (Number(b["Ordem"]) || 0));
+    const iso = ((rows[0]["Código da edição"] || "").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+    montarDeFinais(rows.map((r) => ({ s: r["Sessão"], t: r["Title"], b: JSON.parse(r["Blocos"] || "[]") })), iso);
+    st.textContent = `Edição reaberta a partir de "${nome}": ${pautas.length} pautas, do jeito que estavam. As fotos sobem no Framer, como sempre.`; st.className = "st ok";
+  } catch (e) {
+    st.textContent = "Esse CSV não é o das pautas do montador. Use o arquivo pautas-AAAA-MM-DD.csv."; st.className = "st err";
+  }
+}
+async function reabrirLink(v) {
+  const st = $("#status");
+  try {
+    let d;
+    const m = v.match(/#e=([A-Za-z0-9_-]+)/), mf = v.match(/#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8})/);
+    if (m) d = JSON.parse(await descomprimir(m[1]));
+    else if (mf) { const r = await fetch(new URL("espelhos/" + mf[1] + ".json", ESPELHO_BASE), { cache: "no-store" }); if (!r.ok) throw new Error("sem"); d = JSON.parse(await descomprimir((await r.json()).z)); }
+    else throw new Error("link");
+    montarDeFinais(d.p || [], d.ed && d.ed.iso);
+    st.textContent = `Edição reaberta a partir do link do espelho: ${pautas.length} pautas.`; st.className = "st ok";
+  } catch (e) {
+    st.textContent = "Não consegui abrir esse link. Cole o link do espelho inteiro (o que termina com #e=… ou #f=…)."; st.className = "st err";
+  }
+}
 async function lerArquivo(file) {
   const st = $("#status");
   if (!file) return;
-  if (!/\.docx?$/i.test(file.name)) { st.textContent = "Escolha um arquivo do Word (.docx)."; st.className = "st err"; return; }
+  if (/\.csv$/i.test(file.name)) { reabrirCsv(await file.text(), file.name); return; }
+  if (!/\.docx?$/i.test(file.name)) { st.textContent = "Escolha um arquivo do Word (.docx) ou o CSV das pautas."; st.className = "st err"; return; }
   st.textContent = "Lendo o Word…"; st.className = "st";
   try {
     const buf = await file.arrayBuffer();
@@ -878,6 +978,7 @@ async function lerArquivo(file) {
 
 
 $("#arquivo").addEventListener("change", (e) => lerArquivo(e.target.files[0]));
+$("#reabrirBt").addEventListener("click", () => { const v = $("#reabrirLink").value.trim(); if (v) reabrirLink(v); });
 const zona = $("#zona");
 ["dragenter", "dragover"].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add("on"); }));
 ["dragleave", "drop"].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.remove("on"); }));
@@ -922,7 +1023,47 @@ lista.addEventListener("input", (e) => {
   }
   atualizarCartao(+i);
 });
-lista.addEventListener("change", (e) => { if (e.target.tagName === "SELECT") e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+function htmlDoBloco(b) {
+  const p = (s) => (s ? `<p>${esc(s)}</p>` : "");
+  if (b.t === "texto" || b.t === "imagemtexto") return b.h || "";
+  if (b.t === "destaque") return b.h || (b.x ? `<p>${esc(b.x).replace(/\n/g, "<br>")}</p>` : "");
+  if (b.t === "intertitulo") return p(b.x);
+  if (b.t === "citacao") return p(b.x) + (b.a ? `<p><strong>${esc(b.a)}</strong>${b.c ? " · " + esc(b.c) : ""}</p>` : "");
+  if (b.t === "sanfona") return (b.it || []).map((x) => `<p><strong>${esc(x.q || "")}</strong></p>${x.h || ""}`).join("");
+  if (b.t === "numeros") return (b.it || []).filter((x) => x.v || x.l).length ? "<ul>" + b.it.filter((x) => x.v || x.l).map((x) => `<li><strong>${esc(x.v || "")}</strong> ${esc(x.l || "")}</li>`).join("") + "</ul>" : "";
+  if (b.t === "agenda") return p([b.titulo, b.dia && b.mes ? `${b.dia}/${b.mes}` : "", b.horario, b.local].filter(Boolean).join(" · "));
+  if (b.t === "arquivo") return p(b.x);
+  if (b.t === "botoes") return (b.b || []).filter((x) => x[0]).map((x) => p(x[0])).join("");
+  return "";
+}
+function trocarTipo(b, t) {
+  if (b.t === t) return b;
+  const h = htmlDoBloco(b);
+  const box = document.createElement("div"); box.innerHTML = h;
+  const linhas = [...box.querySelectorAll("p,li")].map((n) => n.textContent.trim()).filter(Boolean);
+  const plano = linhas.join("\n") || box.textContent.trim();
+  const novo = novoBloco(t);
+  if (t === "texto" || t === "imagemtexto") novo.h = h;
+  else if (t === "destaque") { novo.h = h; novo.x = plano; if (b.t === "destaque") novo.c = b.c; }
+  else if (t === "intertitulo") novo.x = linhas[0] || plano;
+  else if (t === "citacao") { novo.x = b.t === "citacao" ? b.x : plano.replace(/\n+/g, " "); }
+  else if (t === "sanfona" && plano) { const primeiro = box.firstElementChild; novo.it = [{ q: linhas[0] || "", h: primeiro ? h.replace(primeiro.outerHTML, "") : "" }]; }
+  else if (t === "arquivo" && plano) novo.x = linhas[0];
+  else if (t === "botoes" && plano) novo.b = [[linhas[0], ""], ["", ""]];
+  else if (t === "numeros" && linhas.length) novo.it = linhas.slice(0, 4).map((l) => { const m = l.match(/^([\d.,%+R$\s]+?)\s+(.*)$/); return m ? { v: m[1].trim(), l: m[2] } : { v: "", l }; });
+  return novo;
+}
+lista.addEventListener("change", (e) => {
+  const st = e.target.closest && e.target.closest("[data-btipo]");
+  if (st) {
+    const [i, j] = st.dataset.btipo.split(".").map(Number);
+    const antes = pautas[i].blocos[j];
+    pautas[i].blocos[j] = trocarTipo(antes, st.value);
+    render();
+    toast(`"${TIPOS[antes.t]}" virou "${TIPOS[st.value]}".`, { rotulo: "Desfazer", fn: () => { pautas[i].blocos[j] = antes; render(); } });
+    return;
+  }
+  if (e.target.tagName === "SELECT") e.target.dispatchEvent(new Event("input", { bubbles: true })); });
 const par = (s) => s.split(".").map(Number);
 lista.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
@@ -1072,7 +1213,8 @@ function ligarCarrosseis(raiz) {
 }
 async function abrirEspelho() {
   const m = location.hash.match(/^#e=(.+)$/);
-  if (!m) return false;
+  const mf = location.hash.match(/^#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8})$/);
+  if (!m && !mf) return false;
   document.body.classList.add("modo-esp");
   const st = document.createElement("style");
   st.textContent = ESP_CSS_CB + ESP_CSS_PB + `
@@ -1097,11 +1239,18 @@ async function abrirEspelho() {
   const box = document.createElement("div");
   box.id = "espelho";
   try {
-    const d = JSON.parse(await descomprimir(m[1]));
+    let d;
+    if (mf) {
+      const r = await fetch(new URL("espelhos/" + mf[1] + ".json", location.href.split("#")[0]), { cache: "no-store" });
+      if (!r.ok) throw new Error("sem-arquivo");
+      d = JSON.parse(await descomprimir((await r.json()).z));
+    } else d = JSON.parse(await descomprimir(m[1]));
     box.innerHTML = espHTML(d);
     document.title = "Espelho · " + (d.ed ? d.ed.titulo : "Informativo");
   } catch (e) {
-    box.innerHTML = `<div class="esp-bar"><span>Não consegui abrir este espelho. O link pode ter sido cortado ao copiar: peça para enviarem de novo.</span></div>`;
+    box.innerHTML = mf
+      ? `<div class="esp-bar"><span>Este espelho ainda não está no ar. Se o arquivo acabou de ser enviado ao GitHub, espere 1 ou 2 minutos e recarregue a página.</span></div>`
+      : `<div class="esp-bar"><span>Não consegui abrir este espelho. O link pode ter sido cortado ao copiar: peça para enviarem de novo.</span></div>`;
   }
   document.body.prepend(box);
   ligarCarrosseis(box);
@@ -1120,6 +1269,113 @@ async function gerarLinkEspelho() {
 }
 
 $("#gerarEsp").addEventListener("click", gerarLinkEspelho);
+function idEspelhoFixo() {
+  const ed = dataEdicao();
+  const iso = ed ? ed.iso : "";
+  if (!iso) return "";
+  let mapa = {};
+  try { mapa = JSON.parse(localStorage.getItem("conv-esp-ids") || "{}"); } catch (_) {}
+  if (!mapa[iso]) {
+    const a = new Uint8Array(8); crypto.getRandomValues(a);
+    mapa[iso] = [...a].map((x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
+    try { localStorage.setItem("conv-esp-ids", JSON.stringify(mapa)); } catch (_) {}
+  }
+  return `espelho-${iso}-${mapa[iso]}`;
+}
+async function baixarEspelhoFixo() {
+  const d = dadosEspelho();
+  const id = idEspelhoFixo();
+  if (!d.p.length || !id) { $("#fixoInfo").textContent = "Preencha a data da edição e as pautas antes."; $("#fixoOut").hidden = false; return; }
+  const json = JSON.stringify({ v: 1, gerado: new Date().toISOString(), z: await comprimir(JSON.stringify(d)) });
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const a = document.createElement("a"); a.href = url; a.download = id + ".json"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  $("#linkFixo").value = ESPELHO_BASE + "#f=" + id;
+  $("#fixoInfo").innerHTML = `Arquivo <b>${id}.json</b> baixado. Suba na pasta <b>espelhos</b> do GitHub (substituindo, se já existir). O link abaixo é sempre o mesmo para esta edição: depois de subir, quem abrir vê a versão nova em 1 ou 2 minutos.`;
+  $("#fixoOut").hidden = false;
+}
+$("#baixarFixo").addEventListener("click", baixarEspelhoFixo);
+
+// ---- Envio direto ao GitHub (o token fica só neste navegador, nunca no arquivo) ----
+const GH_REPO = "informativoudi/informativounimeduberlandia";
+const GH_KEY = "conv-gh-token";
+const ghToken = () => { try { return localStorage.getItem(GH_KEY) || ""; } catch (_) { return ""; } };
+function ghEstado() {
+  const tem = !!ghToken();
+  $("#ghConectar").hidden = tem;
+  $("#ghConectado").hidden = !tem;
+}
+async function ghApi(caminho, opcoes = {}) {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${caminho}`, {
+    ...opcoes,
+    headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + ghToken(), "X-GitHub-Api-Version": "2022-11-28", ...(opcoes.headers || {}) },
+  });
+  return r;
+}
+async function ghShaDe(caminho) {
+  const r = await ghApi(caminho + "?ref=main");
+  if (r.status === 404) return null;
+  if (!r.ok) throw r;
+  return (await r.json()).sha;
+}
+function ghErro(e) {
+  const s = e && e.status;
+  if (s === 401) return "O token não foi aceito (pode ter vencido). Clique em Desconectar e cole um token novo.";
+  if (s === 403 || s === 404) return "O token não tem permissão neste repositório. Ele precisa de acesso ao informativounimeduberlandia com Contents: Read and write.";
+  if (s === 409 || s === 422) return "O GitHub recusou porque o arquivo mudou ao mesmo tempo. Clique de novo em Atualizar.";
+  return "Não consegui falar com o GitHub. Confira a internet e tente de novo, ou use Baixar arquivo do espelho.";
+}
+async function enviarEspelho() {
+  const bt = $("#ghEnviar");
+  const d = dadosEspelho();
+  const id = idEspelhoFixo();
+  $("#fixoOut").hidden = false;
+  if (!d.p.length || !id) { $("#fixoInfo").textContent = "Preencha a data da edição e as pautas antes."; return; }
+  bt.disabled = true; const orig = bt.textContent; bt.textContent = "Enviando…";
+  try {
+    const caminho = `espelhos/${id}.json`;
+    const json = JSON.stringify({ v: 1, gerado: new Date().toISOString(), z: await comprimir(JSON.stringify(d)) });
+    const sha = await ghShaDe(caminho);
+    const r = await ghApi(caminho, { method: "PUT", body: JSON.stringify({ message: `Espelho ${id}`, content: btoa(json), branch: "main", ...(sha ? { sha } : {}) }) });
+    if (!r.ok) throw r;
+    $("#linkFixo").value = ESPELHO_BASE + "#f=" + id;
+    const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    $("#fixoInfo").innerHTML = `${sha ? "Espelho atualizado" : "Espelho enviado"} às ${hora}. O link é sempre o mesmo: quem abrir vê esta versão em alguns minutos.`;
+    bt.textContent = "Enviado ✓";
+  } catch (e) {
+    $("#fixoInfo").textContent = ghErro(e);
+    bt.textContent = orig;
+  } finally {
+    setTimeout(() => { bt.disabled = false; bt.textContent = orig; }, 2500);
+  }
+}
+async function apagarEspelho() {
+  const id = idEspelhoFixo();
+  $("#fixoOut").hidden = false;
+  if (!id) return;
+  if (!confirm("Apagar o espelho desta edição do GitHub? O link fixo deixa de abrir.")) return;
+  try {
+    const caminho = `espelhos/${id}.json`;
+    const sha = await ghShaDe(caminho);
+    if (!sha) { $("#fixoInfo").textContent = "Não há espelho desta edição no GitHub."; return; }
+    const r = await ghApi(caminho, { method: "DELETE", body: JSON.stringify({ message: `Remove espelho ${id}`, sha, branch: "main" }) });
+    if (!r.ok) throw r;
+    $("#fixoInfo").textContent = "Espelho apagado do GitHub.";
+  } catch (e) { $("#fixoInfo").textContent = ghErro(e); }
+}
+$("#ghSalvar").addEventListener("click", () => {
+  const v = $("#ghToken").value.trim();
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)) { $("#ghMsg").textContent = "Isso não parece um token do GitHub (começa com github_pat_)."; return; }
+  try { localStorage.setItem(GH_KEY, v); } catch (_) {}
+  $("#ghToken").value = ""; $("#ghMsg").textContent = "";
+  ghEstado();
+});
+$("#ghSair").addEventListener("click", () => { try { localStorage.removeItem(GH_KEY); } catch (_) {} ghEstado(); });
+$("#ghEnviar").addEventListener("click", enviarEspelho);
+$("#ghApagar").addEventListener("click", apagarEspelho);
+ghEstado();
+$("#copiarFixo").addEventListener("click", async () => { const b = $("#copiarFixo"); try { await navigator.clipboard.writeText($("#linkFixo").value); b.textContent = "Copiado ✓"; } catch (_) { $("#linkFixo").select(); try { document.execCommand("copy"); b.textContent = "Copiado ✓"; } catch (__) { b.textContent = "Aperte Ctrl+C"; } } setTimeout(() => (b.textContent = "Copiar link fixo"), 2500); });
+$("#abrirFixo").addEventListener("click", () => { const v = $("#linkFixo").value; if (v) window.open(v, "_blank"); });
 $("#copiarEsp").addEventListener("click", async () => { const b = $("#copiarEsp"); try { await navigator.clipboard.writeText($("#linkEsp").value); b.textContent = "Copiado ✓"; } catch (_) { $("#linkEsp").select(); try { document.execCommand("copy"); b.textContent = "Copiado ✓"; } catch (__) { b.textContent = "Aperte Ctrl+C"; } } setTimeout(() => (b.textContent = "Copiar link"), 2500); });
 $("#abrirEsp").addEventListener("click", () => { const v = $("#linkEsp").value; if (v) window.open(v, "_blank"); });
 abrirEspelho();
