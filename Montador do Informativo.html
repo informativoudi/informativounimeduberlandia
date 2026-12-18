@@ -51,10 +51,14 @@ main{max-width:980px;margin:0 auto;padding:22px max(4vw,14px) 60px;display:grid;
   <label class="zona" id="zona">
     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6M9 15l3-3 3 3"/></svg>
     <b>Arraste o arquivo aqui ou clique para escolher</b>
-    <small>Arquivo .docx do Word</small>
-    <input type="file" id="arquivo" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <small>Arquivo .docx do Word · ou o CSV das pautas para continuar uma edição</small>
+    <input type="file" id="arquivo" accept=".docx,.doc,.csv,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
   </label>
   <div class="alt"><span>ou</span><button type="button" class="btn sec" id="zero">Montar do zero, sem Word</button></div>
+  <details class="reabrir"><summary>Continuar uma edição já montada</summary>
+    <p class="dica">Arraste o <b>CSV das pautas</b> na área acima, ou cole aqui o <b>link do espelho</b>. O montador volta exatamente como estava.</p>
+    <div class="gh-row"><input type="text" id="reabrirLink" placeholder="Cole o link do espelho" aria-label="Link do espelho"><button type="button" class="btn" id="reabrirBt">Reabrir</button></div>
+  </details>
   <div class="rasc" id="rascunho" hidden></div>
   <p class="st" id="status" role="status"></p>
   <details class="regras"><summary>Como o Word precisa estar</summary>
@@ -184,6 +188,9 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .pv-dv{border:0;height:1px;background:#E8E1D6;margin:0}
 .gh-row{display:flex;gap:8px}.gh-row input{flex:1;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
 .lnk{all:unset;color:var(--g);font-weight:700;text-decoration:underline;cursor:pointer}
+.reabrir{margin:12px 0 0;font-size:14px}.reabrir summary{cursor:pointer;color:var(--g);font-weight:700}.reabrir .dica{margin:8px 0}
+#linkFixo{display:block;width:100%;min-height:40px;margin:6px 0 10px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13px;color:#3c3c3b;background:#fff}#fixoOut{margin-top:14px}
+.esp-mais{margin:12px 0 0;font-size:13px;color:#6b766f}.esp-mais .lnk{font-weight:600}
 .esp-fixo{margin-top:18px;padding-top:16px;border-top:1px dashed #d6e2da}.esp-fixo h4{margin:0 0 4px;font-size:14px;color:var(--g)}
 .pv-g.ls{grid-template-columns:1fr}.pv-g.ls .pv-f{aspect-ratio:16/10}
 .pv-ar{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #dfe8e2;border-radius:9px 9px 0 9px;background:#fff}
@@ -241,31 +248,22 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
   </div>
   <div class="esp-box">
     <h3>Espelho para validação</h3>
-    <p class="dica">Gera um link que abre a edição com o visual do site, para quem valida conferir antes de subir no Framer. O conteúdo vai dentro do link: só quem receber consegue ver.</p>
-    <button type="button" class="btn" id="gerarEsp">Gerar link do espelho</button>
-    <div id="espOut" hidden>
-      <p class="st ok" id="espInfo"></p>
-      <input type="text" id="linkEsp" readonly aria-label="Link do espelho">
-      <div class="bts"><button type="button" class="btn" id="copiarEsp">Copiar link</button><button type="button" class="btn sec" id="abrirEsp">Abrir espelho</button></div>
+    <p class="dica">Um <b>link único</b> para quem valida. Corrigiu alguma coisa? Clique de novo em <b>Atualizar espelho</b>: o link continua o mesmo.</p>
+    <div id="ghConectar">
+      <p class="dica">Primeira vez neste computador: cole o token do GitHub e clique em Conectar (fica guardado só neste navegador).</p>
+      <div class="gh-row"><input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" aria-label="Token do GitHub"><button type="button" class="btn" id="ghSalvar">Conectar</button></div>
+      <p class="st" id="ghMsg" role="status"></p>
     </div>
-    <div class="esp-fixo">
-      <h4>Link fixo (atualizável)</h4>
-      <p class="dica">Mande <b>um link só</b> para quem valida. A cada correção, clique em <b>Atualizar espelho</b>: o link continua o mesmo.</p>
-      <div id="ghConectado" hidden>
-        <div class="bts"><button type="button" class="btn" id="ghEnviar">Atualizar espelho</button><button type="button" class="btn sec" id="ghApagar">Apagar espelho</button><button type="button" class="btn sec" id="ghSair">Desconectar</button></div>
-      </div>
-      <div id="ghConectar">
-        <p class="dica">Primeira vez neste computador: cole o token do GitHub (fica guardado só neste navegador).</p>
-        <div class="gh-row"><input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" aria-label="Token do GitHub"><button type="button" class="btn" id="ghSalvar">Conectar</button></div>
-        <p class="st" id="ghMsg" role="status"></p>
-      </div>
-      <p class="dica" style="margin-top:10px">Sem token? <button type="button" class="lnk" id="baixarFixo">Baixe o arquivo</button> e suba na pasta <b>espelhos</b> do GitHub.</p>
-      <div id="fixoOut" hidden>
-        <p class="st ok" id="fixoInfo"></p>
-        <input type="text" id="linkFixo" readonly aria-label="Link fixo do espelho">
-        <div class="bts"><button type="button" class="btn" id="copiarFixo">Copiar link fixo</button><button type="button" class="btn sec" id="abrirFixo">Abrir</button></div>
-      </div>
+    <div id="ghConectado" hidden>
+      <button type="button" class="btn" id="ghEnviar">Atualizar espelho</button>
     </div>
+    <div id="fixoOut" hidden>
+      <p class="st ok" id="fixoInfo"></p>
+      <input type="text" id="linkFixo" readonly aria-label="Link do espelho">
+      <div class="bts"><button type="button" class="btn" id="copiarFixo">Copiar link</button><button type="button" class="btn sec" id="abrirFixo">Abrir espelho</button></div>
+    </div>
+    <p class="esp-mais" id="espMais" hidden><button type="button" class="lnk" id="ghApagar">Apagar espelho</button> · <button type="button" class="lnk" id="ghSair">Desconectar</button></p>
+    <div hidden><button id="gerarEsp"></button><div id="espOut"><p id="espInfo"></p><input id="linkEsp"><button id="copiarEsp"></button><button id="abrirEsp"></button></div><button id="baixarFixo"></button></div>
   </div>
   <ol class="passos">
     <li>Depois de validado pelo espelho: no Framer, abra <b>CMS › Edições</b>. Na edição da semana passada, desligue <b>Atual</b>.</li>
@@ -856,6 +854,7 @@ function gerarCsv() {
     return csvLinha([p.titulo, slug, ed.codigo, atual ? "true" : "false", ordem, p.sessao, JSON.stringify(bl), corpo, fotos[0] || "", fotos[1] || "", fotos[2] || "", fotos[3] || ""]);
   });
   $("#csvPt").value = [csvLinha(H), ...linhas].join("\n");
+  try { ghEstado(); } catch (_) {}
 }
 
 function toast(msg, acao) {
@@ -867,10 +866,79 @@ function toast(msg, acao) {
 }
 
 // ---------- eventos ----------
+// ---- Reabrir uma edição já montada (CSV das pautas ou link do espelho) ----
+function paraEditor(b) {
+  const pad = (a, n, v) => { a = (a || []).slice(0, n); while (a.length < n) a.push(typeof v === "function" ? v() : v); return a; };
+  switch (b.t) {
+    case "texto": return { t: "texto", h: b.h || "" };
+    case "destaque": return { t: "destaque", h: b.h || "", x: b.x || "", c: b.c || "Verde" };
+    case "botoes": return { t: "botoes", b: pad((b.b || []).map((x) => [x[0] || "", x[1] || ""]), 2, () => ["", ""]) };
+    case "fotos": return { t: "fotos", modo: b.modo || "mosaico", u: pad(b.u, 4, "") };
+    case "video": return { t: "video", u: pad(b.u, 2, "") };
+    case "intertitulo": return { t: "intertitulo", x: b.x || "" };
+    case "sanfona": return { t: "sanfona", it: (b.it || []).map((x) => ({ q: x.q || "", h: x.h || "" })) };
+    case "citacao": return { t: "citacao", x: b.x || "", a: b.a || "", c: b.c || "" };
+    case "numeros": return { t: "numeros", it: (b.it || []).map((x) => ({ v: x.v || "", l: x.l || "" })) };
+    case "imagemtexto": return { t: "imagemtexto", n: b.u && !b.n ? "link" : b.n || "1", u: b.u || "", lado: b.lado || "esquerda", h: b.h || "" };
+    case "divisor": return { t: "divisor" };
+    case "arquivo": return { t: "arquivo", n: b.n || "1", x: b.x || "" };
+    case "agenda": return { t: "agenda", dia: b.dia || "", mes: b.mes || "", titulo: b.titulo || "", local: b.local || "", horario: b.horario || "", formato: b.formato || "" };
+  }
+  return null;
+}
+function lerCsv(txt) {
+  txt = txt.replace(/^\uFEFF/, "");
+  const linhas = []; let campo = "", linha = [], aspas = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (aspas) { if (ch === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += ch; }
+    else if (ch === '"') aspas = true;
+    else if (ch === ",") { linha.push(campo); campo = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; linha.push(campo); linhas.push(linha); linha = []; campo = ""; }
+    else campo += ch;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  const cab = linhas.shift() || [];
+  return linhas.filter((l) => l.some((x) => x.trim())).map((l) => Object.fromEntries(cab.map((h, k) => [h.trim(), l[k] || ""])));
+}
+function montarDeFinais(lista, iso) {
+  pautas = lista.map((x, k) => ({ incluir: true, aberta: k === 0, sessao: x.s || "", titulo: x.t || "", blocos: (x.b || []).map(paraEditor).filter(Boolean), avisos: [] }));
+  if (iso) $("#data").value = iso;
+  render();
+  $("#passo2").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function reabrirCsv(txt, nome) {
+  const st = $("#status");
+  try {
+    const rows = lerCsv(txt);
+    if (!rows.length || !("Blocos" in rows[0])) throw new Error("csv");
+    rows.sort((a, b) => (Number(a["Ordem"]) || 0) - (Number(b["Ordem"]) || 0));
+    const iso = ((rows[0]["Código da edição"] || "").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+    montarDeFinais(rows.map((r) => ({ s: r["Sessão"], t: r["Title"], b: JSON.parse(r["Blocos"] || "[]") })), iso);
+    st.textContent = `Edição reaberta a partir de "${nome}": ${pautas.length} pautas, do jeito que estavam. As fotos sobem no Framer, como sempre.`; st.className = "st ok";
+  } catch (e) {
+    st.textContent = "Esse CSV não é o das pautas do montador. Use o arquivo pautas-AAAA-MM-DD.csv."; st.className = "st err";
+  }
+}
+async function reabrirLink(v) {
+  const st = $("#status");
+  try {
+    let d;
+    const m = v.match(/#e=([A-Za-z0-9_-]+)/), mf = v.match(/#f=(espelho-\d{4}-\d{2}-\d{2}-[a-z0-9]{8})/);
+    if (m) d = JSON.parse(await descomprimir(m[1]));
+    else if (mf) { const r = await fetch(new URL("espelhos/" + mf[1] + ".json", ESPELHO_BASE), { cache: "no-store" }); if (!r.ok) throw new Error("sem"); d = JSON.parse(await descomprimir((await r.json()).z)); }
+    else throw new Error("link");
+    montarDeFinais(d.p || [], d.ed && d.ed.iso);
+    st.textContent = `Edição reaberta a partir do link do espelho: ${pautas.length} pautas.`; st.className = "st ok";
+  } catch (e) {
+    st.textContent = "Não consegui abrir esse link. Cole o link do espelho inteiro (o que termina com #e=… ou #f=…)."; st.className = "st err";
+  }
+}
 async function lerArquivo(file) {
   const st = $("#status");
   if (!file) return;
-  if (!/\.docx?$/i.test(file.name)) { st.textContent = "Escolha um arquivo do Word (.docx)."; st.className = "st err"; return; }
+  if (/\.csv$/i.test(file.name)) { reabrirCsv(await file.text(), file.name); return; }
+  if (!/\.docx?$/i.test(file.name)) { st.textContent = "Escolha um arquivo do Word (.docx) ou o CSV das pautas."; st.className = "st err"; return; }
   st.textContent = "Lendo o Word…"; st.className = "st";
   try {
     const buf = await file.arrayBuffer();
@@ -904,6 +972,7 @@ async function lerArquivo(file) {
 
 
 $("#arquivo").addEventListener("change", (e) => lerArquivo(e.target.files[0]));
+$("#reabrirBt").addEventListener("click", () => { const v = $("#reabrirLink").value.trim(); if (v) reabrirLink(v); });
 const zona = $("#zona");
 ["dragenter", "dragover"].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add("on"); }));
 ["dragleave", "drop"].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.remove("on"); }));
@@ -1033,7 +1102,7 @@ lista.addEventListener("paste", (e) => {
   const txt = e.clipboardData.getData("text/plain");
   document.execCommand("insertHTML", false, html ? limparRte(html) : esc(txt).replace(/\n/g, "<br>"));
 });
-$("#data").addEventListener("input", () => { gerarCsv(); salvar(); });
+$("#data").addEventListener("input", () => { gerarCsv(); salvar(); try { $("#fixoOut").hidden = true; ghEstado(); } catch (_) {} });
 $("#atual").addEventListener("change", () => { gerarCsv(); salvar(); });
 
 document.querySelectorAll("[data-copiar]").forEach((b) => b.addEventListener("click", async () => {
@@ -1229,16 +1298,26 @@ function ghEstado() {
   const tem = !!ghToken();
   $("#ghConectar").hidden = tem;
   $("#ghConectado").hidden = !tem;
+  $("#espMais").hidden = !tem;
+  // se esta edição já tem espelho, mostra o link de sempre
+  let mapa = {};
+  try { mapa = JSON.parse(localStorage.getItem("conv-esp-ids") || "{}"); } catch (_) {}
+  const ed = dataEdicao();
+  if (tem && ed && mapa[ed.iso]) {
+    $("#linkFixo").value = ESPELHO_BASE + "#f=espelho-" + ed.iso + "-" + mapa[ed.iso];
+    if ($("#fixoOut").hidden) { $("#fixoInfo").textContent = "Link desta edição (é sempre o mesmo):"; $("#fixoOut").hidden = false; }
+  }
 }
 async function ghApi(caminho, opcoes = {}) {
   const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${caminho}`, {
+    cache: "no-store",
     ...opcoes,
     headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + ghToken(), "X-GitHub-Api-Version": "2022-11-28", ...(opcoes.headers || {}) },
   });
   return r;
 }
 async function ghShaDe(caminho) {
-  const r = await ghApi(caminho + "?ref=main");
+  const r = await ghApi(caminho + "?ref=main&t=" + Date.now());
   if (r.status === 404) return null;
   if (!r.ok) throw r;
   return (await r.json()).sha;
@@ -1260,15 +1339,22 @@ async function enviarEspelho() {
   try {
     const caminho = `espelhos/${id}.json`;
     const json = JSON.stringify({ v: 1, gerado: new Date().toISOString(), z: await comprimir(JSON.stringify(d)) });
-    const sha = await ghShaDe(caminho);
-    const r = await ghApi(caminho, { method: "PUT", body: JSON.stringify({ message: `Espelho ${id}`, content: btoa(json), branch: "main", ...(sha ? { sha } : {}) }) });
+    let sha, r;
+    for (let tent = 0; tent < 3; tent++) {
+      sha = await ghShaDe(caminho);
+      r = await ghApi(caminho, { method: "PUT", body: JSON.stringify({ message: `Espelho ${id}`, content: btoa(json), branch: "main", ...(sha ? { sha } : {}) }) });
+      if (r.ok || (r.status !== 409 && r.status !== 422)) break;
+      await new Promise((ok) => setTimeout(ok, 1200));
+    }
     if (!r.ok) throw r;
     $("#linkFixo").value = ESPELHO_BASE + "#f=" + id;
     const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     $("#fixoInfo").innerHTML = `${sha ? "Espelho atualizado" : "Espelho enviado"} às ${hora}. O link é sempre o mesmo: quem abrir vê esta versão em alguns minutos.`;
     bt.textContent = "Enviado ✓";
   } catch (e) {
-    $("#fixoInfo").textContent = ghErro(e);
+    let det = "";
+    try { if (e && e.json) det = (await e.json()).message || ""; } catch (_) {}
+    $("#fixoInfo").textContent = ghErro(e) + (det ? ` (GitHub: ${det})` : "");
     bt.textContent = orig;
   } finally {
     setTimeout(() => { bt.disabled = false; bt.textContent = orig; }, 2500);
