@@ -182,6 +182,8 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
 .pv-nm{display:grid;grid-template-columns:1fr 1fr;gap:5px}.pv-nm div{padding:8px;border-radius:8px 8px 0 8px;background:#EEF6F0}.pv-nm b{display:block;font-size:18px;color:#00995D;line-height:1.1}.pv-nm span{font-size:11px}
 .pv-imt{display:grid;grid-template-columns:2fr 3fr;gap:8px;align-items:start}.pv-imt.dir{grid-template-columns:3fr 2fr}.pv-imt.dir .pv-f{order:2}
 .pv-dv{border:0;height:1px;background:#E8E1D6;margin:0}
+.gh-row{display:flex;gap:8px}.gh-row input{flex:1;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.lnk{all:unset;color:var(--g);font-weight:700;text-decoration:underline;cursor:pointer}
 .esp-fixo{margin-top:18px;padding-top:16px;border-top:1px dashed #d6e2da}.esp-fixo h4{margin:0 0 4px;font-size:14px;color:var(--g)}
 .pv-g.ls{grid-template-columns:1fr}.pv-g.ls .pv-f{aspect-ratio:16/10}
 .pv-ar{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #dfe8e2;border-radius:9px 9px 0 9px;background:#fff}
@@ -248,8 +250,16 @@ legend{padding:0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-tr
     </div>
     <div class="esp-fixo">
       <h4>Link fixo (atualizável)</h4>
-      <p class="dica">Para mandar <b>um link só</b> e ir atualizando: baixe o arquivo do espelho e suba na pasta <b>espelhos</b> do GitHub. Cada correção: baixe de novo e suba por cima. O link não muda.</p>
-      <button type="button" class="btn sec" id="baixarFixo">Baixar arquivo do espelho</button>
+      <p class="dica">Mande <b>um link só</b> para quem valida. A cada correção, clique em <b>Atualizar espelho</b>: o link continua o mesmo.</p>
+      <div id="ghConectado" hidden>
+        <div class="bts"><button type="button" class="btn" id="ghEnviar">Atualizar espelho</button><button type="button" class="btn sec" id="ghApagar">Apagar espelho</button><button type="button" class="btn sec" id="ghSair">Desconectar</button></div>
+      </div>
+      <div id="ghConectar">
+        <p class="dica">Primeira vez neste computador: cole o token do GitHub (fica guardado só neste navegador).</p>
+        <div class="gh-row"><input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off" aria-label="Token do GitHub"><button type="button" class="btn" id="ghSalvar">Conectar</button></div>
+        <p class="st" id="ghMsg" role="status"></p>
+      </div>
+      <p class="dica" style="margin-top:10px">Sem token? <button type="button" class="lnk" id="baixarFixo">Baixe o arquivo</button> e suba na pasta <b>espelhos</b> do GitHub.</p>
       <div id="fixoOut" hidden>
         <p class="st ok" id="fixoInfo"></p>
         <input type="text" id="linkFixo" readonly aria-label="Link fixo do espelho">
@@ -1210,6 +1220,85 @@ async function baixarEspelhoFixo() {
   $("#fixoOut").hidden = false;
 }
 $("#baixarFixo").addEventListener("click", baixarEspelhoFixo);
+
+// ---- Envio direto ao GitHub (o token fica só neste navegador, nunca no arquivo) ----
+const GH_REPO = "informativoudi/informativounimeduberlandia";
+const GH_KEY = "conv-gh-token";
+const ghToken = () => { try { return localStorage.getItem(GH_KEY) || ""; } catch (_) { return ""; } };
+function ghEstado() {
+  const tem = !!ghToken();
+  $("#ghConectar").hidden = tem;
+  $("#ghConectado").hidden = !tem;
+}
+async function ghApi(caminho, opcoes = {}) {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${caminho}`, {
+    ...opcoes,
+    headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + ghToken(), "X-GitHub-Api-Version": "2022-11-28", ...(opcoes.headers || {}) },
+  });
+  return r;
+}
+async function ghShaDe(caminho) {
+  const r = await ghApi(caminho + "?ref=main");
+  if (r.status === 404) return null;
+  if (!r.ok) throw r;
+  return (await r.json()).sha;
+}
+function ghErro(e) {
+  const s = e && e.status;
+  if (s === 401) return "O token não foi aceito (pode ter vencido). Clique em Desconectar e cole um token novo.";
+  if (s === 403 || s === 404) return "O token não tem permissão neste repositório. Ele precisa de acesso ao informativounimeduberlandia com Contents: Read and write.";
+  if (s === 409 || s === 422) return "O GitHub recusou porque o arquivo mudou ao mesmo tempo. Clique de novo em Atualizar.";
+  return "Não consegui falar com o GitHub. Confira a internet e tente de novo, ou use Baixar arquivo do espelho.";
+}
+async function enviarEspelho() {
+  const bt = $("#ghEnviar");
+  const d = dadosEspelho();
+  const id = idEspelhoFixo();
+  $("#fixoOut").hidden = false;
+  if (!d.p.length || !id) { $("#fixoInfo").textContent = "Preencha a data da edição e as pautas antes."; return; }
+  bt.disabled = true; const orig = bt.textContent; bt.textContent = "Enviando…";
+  try {
+    const caminho = `espelhos/${id}.json`;
+    const json = JSON.stringify({ v: 1, gerado: new Date().toISOString(), z: await comprimir(JSON.stringify(d)) });
+    const sha = await ghShaDe(caminho);
+    const r = await ghApi(caminho, { method: "PUT", body: JSON.stringify({ message: `Espelho ${id}`, content: btoa(json), branch: "main", ...(sha ? { sha } : {}) }) });
+    if (!r.ok) throw r;
+    $("#linkFixo").value = ESPELHO_BASE + "#f=" + id;
+    const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    $("#fixoInfo").innerHTML = `${sha ? "Espelho atualizado" : "Espelho enviado"} às ${hora}. O link é sempre o mesmo: quem abrir vê esta versão em alguns minutos.`;
+    bt.textContent = "Enviado ✓";
+  } catch (e) {
+    $("#fixoInfo").textContent = ghErro(e);
+    bt.textContent = orig;
+  } finally {
+    setTimeout(() => { bt.disabled = false; bt.textContent = orig; }, 2500);
+  }
+}
+async function apagarEspelho() {
+  const id = idEspelhoFixo();
+  $("#fixoOut").hidden = false;
+  if (!id) return;
+  if (!confirm("Apagar o espelho desta edição do GitHub? O link fixo deixa de abrir.")) return;
+  try {
+    const caminho = `espelhos/${id}.json`;
+    const sha = await ghShaDe(caminho);
+    if (!sha) { $("#fixoInfo").textContent = "Não há espelho desta edição no GitHub."; return; }
+    const r = await ghApi(caminho, { method: "DELETE", body: JSON.stringify({ message: `Remove espelho ${id}`, sha, branch: "main" }) });
+    if (!r.ok) throw r;
+    $("#fixoInfo").textContent = "Espelho apagado do GitHub.";
+  } catch (e) { $("#fixoInfo").textContent = ghErro(e); }
+}
+$("#ghSalvar").addEventListener("click", () => {
+  const v = $("#ghToken").value.trim();
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)) { $("#ghMsg").textContent = "Isso não parece um token do GitHub (começa com github_pat_)."; return; }
+  try { localStorage.setItem(GH_KEY, v); } catch (_) {}
+  $("#ghToken").value = ""; $("#ghMsg").textContent = "";
+  ghEstado();
+});
+$("#ghSair").addEventListener("click", () => { try { localStorage.removeItem(GH_KEY); } catch (_) {} ghEstado(); });
+$("#ghEnviar").addEventListener("click", enviarEspelho);
+$("#ghApagar").addEventListener("click", apagarEspelho);
+ghEstado();
 $("#copiarFixo").addEventListener("click", async () => { const b = $("#copiarFixo"); try { await navigator.clipboard.writeText($("#linkFixo").value); b.textContent = "Copiado ✓"; } catch (_) { $("#linkFixo").select(); try { document.execCommand("copy"); b.textContent = "Copiado ✓"; } catch (__) { b.textContent = "Aperte Ctrl+C"; } } setTimeout(() => (b.textContent = "Copiar link fixo"), 2500); });
 $("#abrirFixo").addEventListener("click", () => { const v = $("#linkFixo").value; if (v) window.open(v, "_blank"); });
 $("#copiarEsp").addEventListener("click", async () => { const b = $("#copiarEsp"); try { await navigator.clipboard.writeText($("#linkEsp").value); b.textContent = "Copiado ✓"; } catch (_) { $("#linkEsp").select(); try { document.execCommand("copy"); b.textContent = "Copiado ✓"; } catch (__) { b.textContent = "Aperte Ctrl+C"; } } setTimeout(() => (b.textContent = "Copiar link"), 2500); });
